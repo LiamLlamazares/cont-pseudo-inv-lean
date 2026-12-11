@@ -98,28 +98,28 @@ Every theorem, proposition, corollary, lemma, and example in the manuscript is *
 
 **Formalization conventions:**
 - Parameterized by the exact `C¹` compact-uniform convergence output of `thm:derivatives` (`hS`, `hSN`, `hconv` on compact `K ⊆ D`), kept as one joint theorem (and discharged unconditionally in `Transport/MainTheorem.lean:914`).
-- Tilted posteriors via `Measure.tilted`, total variation via Mathlib's `tvDist` (`[0, 2]` scale), Hellinger via canonical `hellingerDist` using `rnDeriv` w.r.t. `μ + ν` (`[0, 1]` scale), compact prior support as `π₀.support ⊆ K`.
-- Affine Gaussian posterior identity expressed at fixed observed data `y` via `(multivariateGaussian θ₀ C₀).tilted (-negLogLikelihood Γ y (affineObservationModel S θbar)) = multivariateGaussian θ̂ C`.
+- Tilted posteriors via `Measure.tilted`, total variation via Mathlib's `tvDist` (`[0, 2]` scale), Hellinger via canonical `hellingerDist` using `rnDeriv` w.r.t. `μ + ν` (`[0, 1]` scale), and arbitrary Borel prior support on `D` as `π₀ Dᶜ = 0` (no compact-support assumption).
+- Affine Gaussian posterior identities expressed at fixed observed data `y` via `(multivariateGaussian θ₀ C₀).tilted (-negLogLikelihood Γ y (affineObservationModel S θbar)) = multivariateGaussian θ̂ C` (and identically for each discrete model `(S_N N, θbar_N N)` along any convergent sequence `θbar_N → θbar` in `D`).
 
 ### Definitions (`LaguerreLaplacian/Inference/GaussianInference.lean`)
 
 | Declaration | Lines | Plain-English Gloss |
 |---|---|---|
-| `negLogLikelihood Γ y S θ` | `59-63` | `Φ(θ) = (1/2) (S(θ) - y)ᵀ Γ⁻¹ (S(θ) - y)`. |
-| `jacobianMatrix S θ` | `67-70` | `J(θ) = DS(θ) ∈ ℝ^{q × r}` via `Matrix.toEuclideanLin.symm (fderiv ℝ S θ).toLinearMap`. |
-| `gaussNewtonMatrix Γ S θ` | `74-78` | `F(θ) = J(θ)ᵀ Γ⁻¹ J(θ) ∈ ℝ^{r × r}`. |
-| `hellingerDist μ ν` | `83-86` | `H(μ, ν) = √((1/2) ∫ (√(dμ/d(μ+ν)) - √(dν/d(μ+ν)))² d(μ+ν))`. |
-| `affineObservationModel S θbar θ` | `90-93` | `S(θbar) + DS(θbar)(θ - θbar)`. |
-| `affinePosteriorCov C₀ Γ J` | `97-100` | `C = (C₀⁻¹ + Jᵀ Γ⁻¹ J)⁻¹`. |
-| `affinePosteriorMean C₀ Γ θ₀ θbar y s J` | `105-112` | `θ̂ = C (C₀⁻¹ θ₀ + Jᵀ Γ⁻¹ (y - s + J θbar))`. |
+| `negLogLikelihood Γ y S θ` | `60-64` | `Φ(θ) = (1/2) (S(θ) - y)ᵀ Γ⁻¹ (S(θ) - y)`. |
+| `jacobianMatrix S θ` | `68-71` | `J(θ) = DS(θ) ∈ ℝ^{q × r}` via `Matrix.toEuclideanLin.symm (fderiv ℝ S θ).toLinearMap`. |
+| `gaussNewtonMatrix Γ S θ` | `75-79` | `F(θ) = J(θ)ᵀ Γ⁻¹ J(θ) ∈ ℝ^{r × r}`. |
+| `hellingerDist μ ν` | `84-87` | `H(μ, ν) = √((1/2) ∫ (√(dμ/d(μ+ν)) - √(dν/d(μ+ν)))² d(μ+ν))`. |
+| `affineObservationModel S θbar θ` | `91-94` | `S(θbar) + DS(θbar)(θ - θbar)`. |
+| `affinePosteriorCov C₀ Γ J` | `98-101` | `C = (C₀⁻¹ + Jᵀ Γ⁻¹ J)⁻¹`. |
+| `affinePosteriorMean C₀ Γ θ₀ θbar y s J` | `106-113` | `θ̂ = C (C₀⁻¹ θ₀ + Jᵀ Γ⁻¹ (y - s + J θbar))`. |
 
 ### Keystone Theorem (`LaguerreLaplacian/Inference/GaussianInference.lean`)
 
-- **`gaussian_inference`** (`GaussianInference.lean:1235-1293`):
+- **`gaussian_inference`** (`GaussianInference.lean:1250-1318`):
   Given open `D ⊆ ℝ^r`, `ContDiffOn ℝ 1 S D`, `ContDiffOn ℝ 1 (S_N N) D`, compact-uniform convergence of `S_N → S` and `fderiv S_N → fderiv S` on every compact `K ⊆ D`, data `y ∈ ℝ^q`, and `Γ.PosDef`:
   1. **(i)** uniform convergence on every compact `K ⊆ D` of `Φ_N → Φ`, `∇Φ_N → ∇Φ`, and `F_N → F`;
-  2. **(ii)** for every probability measure `π₀` with `π₀.support ⊆ K`, `tvDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0` and `hellingerDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0`;
-  3. **(iii)** for every `θbar ∈ D`, `θ₀ ∈ ℝ^r`, and `C₀.PosDef`, the tilted affine Gaussian posterior equals `multivariateGaussian θ̂ C`, `(θ̂_N, C_N) → (θ̂, C)`, and `multivariateGaussian θ̂_N C_N → multivariateGaussian θ̂ C` in total variation (`tvDist`) and Hellinger distance (`hellingerDist`).
+  2. **(ii)** for every Borel probability measure `π₀` supported on `D` (`π₀ Dᶜ = 0`, without requiring compact support), `tvDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0` and `hellingerDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0`;
+  3. **(iii)** for every `θbar ∈ D`, every sequence `θbar_N` in `D` with `θbar_N → θbar` (recovering fixed `θbar` via `θbar_N := fun _ ↦ θbar`), `θ₀ ∈ ℝ^r`, and `C₀.PosDef`, the continuum and discrete tilted affine Gaussian posteriors equal `multivariateGaussian θ̂ C` and `multivariateGaussian θ̂_N C_N`, `(θ̂_N, C_N) → (θ̂, C)`, and `multivariateGaussian θ̂_N C_N → multivariateGaussian θ̂ C` in total variation (`tvDist`) and Hellinger distance (`hellingerDist`).
 
 ---
 
@@ -232,7 +232,7 @@ All three textbook theorems below were completely proved internally using pure M
 | `thm_main_euclidean_spectrum` | `Transport/MainTheorem.lean:641` | **End-to-End Corollary 2.1** (`cor:euclidean-spectrum`) | Same 9 `Phase2External` |
 | `thm_derivatives_unconditional` | `Transport/MainTheorem.lean:748` | **Unconditional Main Theorem 2** (`thm:derivatives`) | Same 9 `Phase2External` + `EXT-OT-1b` + 3 `Phase3External` |
 | `thm_derivatives_gaussian_inference_unconditional` | `Transport/MainTheorem.lean:914` | **Unconditional Corollary 4.5** (`cor:gaussian-inference`) | Same as `thm_derivatives_unconditional` |
-| `thm_derivatives_unconditional_ofPartition`, `_ofQuadrature` | `Transport/MainTheorem.lean:1005,1079` | **Remark 4.4 (a)--(b)** (`rmk:review-quadrature`) | Same as `thm_derivatives_unconditional` (0 extra axioms for the reductions) |
+| `thm_derivatives_unconditional_ofPartition`, `_ofQuadrature` | `Transport/MainTheorem.lean:1015,1089` | **Remark 4.4 (a)--(b)** (`rmk:review-quadrature`) | Same as `thm_derivatives_unconditional` (0 extra axioms for the reductions) |
 
 ### 6d. Formalization Conventions ([ERRATA-AND-DEVIATIONS.md](ERRATA-AND-DEVIATIONS.md))
 - `[NeZero d]` ($d \ge 1$) for `μHE[d - 1]` and divergence theorem.
@@ -250,7 +250,7 @@ All three textbook theorems below were completely proved internally using pure M
 - `LaguerreLaplacian/External/Phase3External.lean` (3 incremental textbook axioms: `ext_semiDiscrete_kantorovich_hasFDerivAt` `L55`, `ext_semiDiscrete_cellMass_contDiff` `L68`, `ext_gauss_green_ibp_lipschitz` `L85`)
 - `LaguerreLaplacian/Derivatives/DiscreteDerivative.lean` (`lem_review_discrete_derivative` `L1206`)
 - `LaguerreLaplacian/Derivatives/Observations.lean` (`lem_review_observations` `L159`)
-- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`thm_derivatives` `L2352`, `thm_derivatives_gaussian_inference` `L2885`, `ofPartition_*` `L3039,3147`, `ofQuadrature_*` `L3534,3581`)
+- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`thm_derivatives` `L2352`, `thm_derivatives_gaussian_inference` `L2885`, `ofPartition_*` `L3049,3157`, `ofQuadrature_*` `L3544,3591`)
 
 ### 7a. Key Definitions (`Derivatives/Defs.lean`)
 
@@ -269,7 +269,7 @@ All three textbook theorems below were completely proved internally using pure M
 | `lem_review_observations` | `Derivatives/Observations.lean:159` | Lemma 4.2 (`lem:review-observations`) | Standard + `EXT-PDE-1b` (`ext_gauss_green_ibp_lipschitz`) |
 | `thm_derivatives` | `Derivatives/TransportDerivatives.lean:2352` | Main Theorem 2 (`thm:derivatives`) | Standard + `EXT-OT-1b`, `EXT-OT-3`, `EXT-OT-4`, `EXT-PDE-1b` (`EXT-OT-2` and `EXT-CVX-1` unused) |
 | `thm_derivatives_gaussian_inference` | `Derivatives/TransportDerivatives.lean:2885` | End-to-end `thm:derivatives` + `cor:gaussian-inference` | Same as `thm_derivatives` (unconditionally discharged in `Transport/MainTheorem.lean:914`) |
-| `ofPartition_target_unif`, `ofPartition_score_unif`, `ofQuadrature_target_unif`, `ofQuadrature_score_unif` | `Derivatives/TransportDerivatives.lean:3039,3147,3534,3581` | Remark 4.4 (a)--(b) (`rmk:review-quadrature`) | **Standard only** (zero custom axioms) |
+| `ofPartition_target_unif`, `ofPartition_score_unif`, `ofQuadrature_target_unif`, `ofQuadrature_score_unif` | `Derivatives/TransportDerivatives.lean:3049,3157,3544,3591` | Remark 4.4 (a)--(b) (`rmk:review-quadrature`) | **Standard only** (zero custom axioms) |
 
 ### 7c. Formalization Conventions ([ERRATA-AND-DEVIATIONS.md](ERRATA-AND-DEVIATIONS.md))
 - Compositional interfaces (`hker` from `lem_poincare`, `hMain` from `thm_main` (i)) + unbundled `*OfSeeds` bridges.

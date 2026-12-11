@@ -955,33 +955,42 @@ theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d
         (gradient (negLogLikelihood Γ y S)) atTop K ∧
       TendstoUniformlyOn (fun N ↦ gaussNewtonMatrix Γ (S_N N))
         (gaussNewtonMatrix Γ S) atTop K) ∧
-    (∀ K, IsCompact K → K ⊆ D →
-      ∀ (π₀ : Measure (EuclideanSpace ℝ (Fin r))),
-        [IsProbabilityMeasure π₀] → π₀.support ⊆ K →
-        Tendsto (fun N ↦
-          tvDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
-            (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0) ∧
-        Tendsto (fun N ↦
-          hellingerDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
-            (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0)) ∧
-    (∀ θbar ∈ D, ∀ (θ₀ : EuclideanSpace ℝ (Fin r)) {C₀ : Matrix (Fin r) (Fin r) ℝ},
+    (∀ (π₀ : Measure (EuclideanSpace ℝ (Fin r))),
+      [IsProbabilityMeasure π₀] → π₀ Dᶜ = 0 →
+      Tendsto (fun N ↦
+        tvDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
+          (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0) ∧
+      Tendsto (fun N ↦
+        hellingerDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
+          (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0)) ∧
+    (∀ θbar ∈ D, ∀ (θbar_N : ℕ → EuclideanSpace ℝ (Fin r)),
+      (∀ N, θbar_N N ∈ D) → Tendsto θbar_N atTop (𝓝 θbar) →
+      ∀ (θ₀ : EuclideanSpace ℝ (Fin r)) {C₀ : Matrix (Fin r) (Fin r) ℝ},
       C₀.PosDef →
       (multivariateGaussian θ₀ C₀).tilted
         (fun θ ↦ -negLogLikelihood Γ y (affineObservationModel S θbar) θ) =
         multivariateGaussian
           (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
           (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)) ∧
+      (∀ N, (multivariateGaussian θ₀ C₀).tilted
+        (fun θ ↦ -negLogLikelihood Γ y (affineObservationModel (S_N N) (θbar_N N)) θ) =
+        multivariateGaussian
+          (affinePosteriorMean C₀ Γ θ₀ (θbar_N N) y
+            (S_N N (θbar_N N)) (jacobianMatrix (S_N N) (θbar_N N)))
+          (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) (θbar_N N)))) ∧
       Tendsto (fun N ↦
-        affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+        affinePosteriorMean C₀ Γ θ₀ (θbar_N N) y
+          (S_N N (θbar_N N)) (jacobianMatrix (S_N N) (θbar_N N)))
         atTop (𝓝 (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))) ∧
       Tendsto (fun N ↦
-        affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar))
+        affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) (θbar_N N)))
         atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))) ∧
       Tendsto (fun N ↦
         tvDist
           (multivariateGaussian
-            (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
-            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+            (affinePosteriorMean C₀ Γ θ₀ (θbar_N N) y
+              (S_N N (θbar_N N)) (jacobianMatrix (S_N N) (θbar_N N)))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) (θbar_N N))))
           (multivariateGaussian
             (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
             (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
@@ -989,8 +998,9 @@ theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d
       Tendsto (fun N ↦
         hellingerDist
           (multivariateGaussian
-            (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
-            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+            (affinePosteriorMean C₀ Γ θ₀ (θbar_N N) y
+              (S_N N (θbar_N N)) (jacobianMatrix (S_N N) (θbar_N N)))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) (θbar_N N))))
           (multivariateGaussian
             (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
             (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
