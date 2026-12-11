@@ -127,7 +127,7 @@ LaguerreLaplacian/
 ├── Spectra/
 │   └── EuclideanSpectrum.lean            WeightedVec, massNormalizedOp, Cor. 2.1 (0 custom axioms)
 ├── Inference/
-│   └── GaussianInference.lean            Nonlinear TV/Hellinger & affine posteriors, Cor. 4.3 (0 custom axioms)
+│   └── GaussianInference.lean            Nonlinear TV/Hellinger & affine posteriors, Cor. 4.5 (0 custom axioms)
 ├── External/                           Isolated classical literature boundary (29 axioms total)
 │   ├── Phase2External.lean               12 axioms (OT stability, convex D²φ, Gauss--Green, H¹, Invariance of Domain)
 │   ├── Phase3External.lean               3 axioms (KMT semi-discrete C¹/C² calculus, Lipschitz IBP)
@@ -141,12 +141,12 @@ LaguerreLaplacian/
 │   ├── LowerBound.lean                   Lem. 3.3 (a)--(b)
 │   ├── SampleGeometry.lean               Lem. 3.5 cell shrinkage & boundary-layer energy
 │   ├── Recovery.lean                     Lem. 3.6 (a)--(b) pulled-back seed recovery
-│   └── MainTheorem.lean                  thm_main, thm_main_euclidean_spectrum, & unconditional Thm 2 / Cor 4.3
+│   └── MainTheorem.lean                  thm_main, thm_main_euclidean_spectrum, & unconditional Thm 2 / Rmk 4.4 / Cor 4.5
 ├── Derivatives/                        Transport derivatives & observations (Main Thm. 2)
-│   ├── Defs.lean                         TargetPartitionSeq, scorePullbackLp, obsVec
+│   ├── Defs.lean                         FixedSeedTargetSeq, TargetPartitionSeq, QuadratureSeq, scorePullbackLp, obsVec
 │   ├── DiscreteDerivative.lean           Lem. 4.1 weight C¹ & potential derivative
 │   ├── Observations.lean                 Lem. 4.2 IBP for averaged observations
-│   └── TransportDerivatives.lean         thm_derivatives & thm_derivatives_gaussian_inference
+│   └── TransportDerivatives.lean         thm_derivatives, thm_derivatives_gaussian_inference, & Rmk. 4.4 (a)--(b)
 └── Jumps/                              Discontinuous transport & lifted Hessians (Main Thm. 3)
     ├── AffineLiftLipschitz.lean          Lem. B.4 affine lift Lipschitzness (0 custom axioms)
     ├── Defs.lean                         Lifted Hessian matrix algebra, (J), TearGeometry, sideTrace

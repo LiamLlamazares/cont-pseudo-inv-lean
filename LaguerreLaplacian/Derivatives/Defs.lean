@@ -461,12 +461,73 @@ lemma TargetPartitionSeq.injective_z {d : ℕ} {Y : Set (EuclideanSpace ℝ (Fin
   by_contra hne
   exact Set.disjoint_left.mp (P.pairwise_disjoint k hne) (P.z_mem k i) (hij ▸ P.z_mem k j)
 
-/-- Partition cell mass `m_k^i(θ) = ∫_{P_k^i} p_θ dy` (`sections/setting.tex:322`). -/
+/-- Partition cell mass `m_k^i(θ) = ∫_{P_k^i} p_θ dy` (`sections/applications.tex`,
+`rmk:review-quadrature` (a)). -/
 noncomputable def partitionMass {d r : ℕ} {Y : Set (EuclideanSpace ℝ (Fin d))}
     (P : TargetPartitionSeq d Y)
     (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
     (k : ℕ) (θ : EuclideanSpace ℝ (Fin r)) (i : Fin (P.n k)) : ℝ :=
   ∫ y in P.P k i, densityOn Y (p θ) y ∂volume
+
+/-- Sequence of fixed-seed discrete targets `ν_{k,θ} = ∑_{i=1}^{n_k} m_k^i(θ) δ_{z_k^i}` on
+`closure Y` with distinct seeds `z_k^i` independent of `θ` and `C¹` positive probability
+weights `m_k : D → (Fin (n k) → ℝ)` (`sections/setting.tex`, `thm:derivatives`). -/
+structure FixedSeedTargetSeq (d r : ℕ)
+    (Y : Set (EuclideanSpace ℝ (Fin d))) (D : Set (EuclideanSpace ℝ (Fin r))) where
+  /-- Number of seeds at resolution `k`. -/
+  n : ℕ → ℕ
+  /-- Each resolution has at least one seed. -/
+  neZero_n : ∀ k, NeZero (n k)
+  /-- Fixed seeds `z_k^i ∈ closure Y` independent of `θ`. -/
+  z : ∀ k, Fin (n k) → EuclideanSpace ℝ (Fin d)
+  /-- Seeds are pairwise distinct at each resolution. -/
+  z_inj : ∀ k, Function.Injective (z k)
+  /-- Seeds lie in `closure Y`. -/
+  z_mem : ∀ k i, z k i ∈ closure Y
+  /-- Parameter-dependent target masses `m_k(θ)`. -/
+  m : ∀ k, EuclideanSpace ℝ (Fin r) → Fin (n k) → ℝ
+  /-- Mass map `θ ↦ m_k(θ)` is `C¹` on `D`. -/
+  m_contDiff : ∀ k, ContDiffOn ℝ 1 (m k) D
+  /-- Masses are strictly positive on `D`. -/
+  m_pos : ∀ k, ∀ θ ∈ D, ∀ i, 0 < m k θ i
+  /-- Masses sum to `1` on `D`. -/
+  m_sum : ∀ k, ∀ θ ∈ D, ∑ i, m k θ i = 1
+
+attribute [instance] FixedSeedTargetSeq.neZero_n
+
+/-- Sequence of fixed distinct seeds `z_k^i ∈ closure Y` with positive quadrature weights
+`a_k^i > 0` satisfying `∑_i a_k^i δ_{z_k^i} ⇀ 1_Y dy` narrowly on `closure Y`
+(`sections/applications.tex`, `rmk:review-quadrature` (b)). -/
+structure QuadratureSeq (d : ℕ) (Y : Set (EuclideanSpace ℝ (Fin d))) where
+  /-- Number of quadrature nodes at resolution `k`. -/
+  n : ℕ → ℕ
+  /-- Each resolution has at least one node. -/
+  neZero_n : ∀ k, NeZero (n k)
+  /-- Fixed nodes `z_k^i ∈ closure Y`. -/
+  z : ∀ k, Fin (n k) → EuclideanSpace ℝ (Fin d)
+  /-- Nodes are pairwise distinct at each resolution. -/
+  z_inj : ∀ k, Function.Injective (z k)
+  /-- Nodes lie in `closure Y`. -/
+  z_mem : ∀ k i, z k i ∈ closure Y
+  /-- Positive quadrature weights `a_k^i > 0`. -/
+  a : ∀ k, Fin (n k) → ℝ
+  /-- Weights are strictly positive. -/
+  a_pos : ∀ k i, 0 < a k i
+  /-- Narrow convergence `∑_i a_k^i f(z_k^i) → ∫_Y f dy` for every `f ∈ C(closure Y, ℝ)`. -/
+  narrow_tendsto : ∀ f : C(closure Y, ℝ),
+    Tendsto (fun k ↦ ∑ i : Fin (n k), a k i * f ⟨z k i, z_mem k i⟩)
+      atTop (𝓝 (∫ y, densityOn Y f y ∂volume))
+
+attribute [instance] QuadratureSeq.neZero_n
+
+/-- Renormalised quadrature masses `m_k^i(θ) = a_k^i p_θ(z_k^i) / ∑_j a_k^j p_θ(z_k^j)`
+(`sections/applications.tex`, `rmk:review-quadrature` (b)). -/
+noncomputable def quadratureMass {d r : ℕ} {Y : Set (EuclideanSpace ℝ (Fin d))}
+    (Qseq : QuadratureSeq d Y)
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (k : ℕ) (θ : EuclideanSpace ℝ (Fin r)) (i : Fin (Qseq.n k)) : ℝ :=
+  Qseq.a k i * p θ ⟨Qseq.z k i, Qseq.z_mem k i⟩ /
+    ∑ j : Fin (Qseq.n k), Qseq.a k j * p θ ⟨Qseq.z k j, Qseq.z_mem k j⟩
 
 /-- Score function `s_{θ,a}(y) = (∂_{θ_a} p_θ)(y) / p_θ(y)` on `closure Y` (extended by `0`
 outside `closure Y`, `sections/setting.tex:335`, `sections/applications.tex:55`). -/

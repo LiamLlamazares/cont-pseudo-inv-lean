@@ -2,7 +2,7 @@
 
 A self-contained index of every key definition, characterization lemma, external boundary axiom, and proved theorem in `LaguerreLaplacian` (formalizing *"Limits of Laguerre graph Laplacians and transport derivatives"*, Théo Lavier and Liam Llamazares).
 
-Every theorem, proposition, corollary, lemma, and example in the manuscript is **proved completely sorry-free** across **43 `.lean` files (56,700 lines)** with **zero errors and zero warnings** under `weak.linter.mathlibStandardSet = true` and `linter.unusedVariables = true`, **5 textbook theorems discharged internally**, and **29 classical PDE/OT/GMT axioms** strictly isolated inside `LaguerreLaplacian/External/`.
+Every theorem, proposition, corollary, lemma, and example in the manuscript is **proved completely sorry-free** across **43 `.lean` files (57,800 lines)** with **zero errors and zero warnings** under `weak.linter.mathlibStandardSet = true` and `linter.unusedVariables = true`, **5 textbook theorems discharged internally**, and **29 classical PDE/OT/GMT axioms** strictly isolated inside `LaguerreLaplacian/External/`.
 
 ## Quick Index
 
@@ -14,7 +14,7 @@ Every theorem, proposition, corollary, lemma, and example in the manuscript is *
 | [§4](#4-lipschitz-continuity-of-the-affine-lift-lemjump-lift-lipschitz) | Piecewise-smooth jump lift | `TearGeometry`, `affineLift` (`Jumps/AffineLiftLipschitz.lean`) | `jump_lift_lipschitz` (0 custom axioms) |
 | [§5](#5-internally-discharged-analysis-theorems) | Discharged textbook analysis | `legendreConj`/`legendreGrad`, `integralOp`/`restrictKernelOp`, `moreauProx` (`Analysis/*.lean`) | Discharges `EXT-CVX-2`, `EXT-FA-3`, `EXT-CVX-4` (0 custom axioms) |
 | [§6](#6-regular-transport-four-estimates-and-main-theorem-1) | Regular transport & Four Estimates | `SourceData`, `DiscreteTarget`, `IsBrenierPotential`, `graphOp`, `sobolevH1`, `dualLowerForm`, `regularQuadraticForm` (`Transport/{Defs,Forms}.lean`) | `lem_translation_estimate`, `lem_poincare`, `lem_compactness`, `ex_centroids`, `lem_lower_bound`, `lem_sample_geometry`, `lem_recovery`, **`thm_main`**, `thm_main_euclidean_spectrum`, `thm_derivatives_unconditional`, `thm_derivatives_gaussian_inference_unconditional` |
-| [§7](#7-transport-derivatives-and-averaged-observations) | Transport derivatives & observations | `obsWeight`, `*OfSeeds`, `TargetPartitionSeq`, `scorePullbackLp`, `obsVec` (`Derivatives/Defs.lean`) | `lem_review_discrete_derivative`, `lem_review_observations`, **`thm_derivatives`**, `thm_derivatives_gaussian_inference` |
+| [§7](#7-transport-derivatives-and-averaged-observations) | Transport derivatives & observations | `obsWeight`, `*OfSeeds`, `FixedSeedTargetSeq`, `TargetPartitionSeq`, `QuadratureSeq`, `scorePullbackLp`, `obsVec` (`Derivatives/Defs.lean`) | `lem_review_discrete_derivative`, `lem_review_observations`, **`thm_derivatives`**, `thm_derivatives_gaussian_inference`, `ofPartition_*`, `ofQuadrature_*` |
 | [§8](#8-discontinuous-transport-lifted-hessians-and-main-theorem-3) | Discontinuous transport & jumps | `liftedHessianMatrix`, `JumpTransportHypotheses`, `sideTrace`, `JumpStructureProps`, `jumpDomain`, `jumpQuadraticForm` (`Jumps/{Defs,Forms}.lean`) | `lem_jump_structure`, `lem_lifted_hessian_a/b`, `lem_lifted_hessian_phi_a/b`, `lem_jump_lower`, `lem_jump_dense`, `lem_jump_recovery_a/b`, **`thm_jumps`** |
 
 ---
@@ -97,7 +97,7 @@ Every theorem, proposition, corollary, lemma, and example in the manuscript is *
 **Module:** `LaguerreLaplacian/Inference/GaussianInference.lean`
 
 **Formalization conventions:**
-- Parameterized by the exact `C¹` compact-uniform convergence output of `thm:derivatives` (`hS`, `hSN`, `hconv` on compact `K ⊆ D`), kept as one joint theorem (and discharged unconditionally in `Transport/MainTheorem.lean:903`).
+- Parameterized by the exact `C¹` compact-uniform convergence output of `thm:derivatives` (`hS`, `hSN`, `hconv` on compact `K ⊆ D`), kept as one joint theorem (and discharged unconditionally in `Transport/MainTheorem.lean:914`).
 - Tilted posteriors via `Measure.tilted`, total variation via Mathlib's `tvDist` (`[0, 2]` scale), Hellinger via canonical `hellingerDist` using `rnDeriv` w.r.t. `μ + ν` (`[0, 1]` scale), compact prior support as `π₀.support ⊆ K`.
 - Affine Gaussian posterior identity expressed at fixed observed data `y` via `(multivariateGaussian θ₀ C₀).tilted (-negLogLikelihood Γ y (affineObservationModel S θbar)) = multivariateGaussian θ̂ C`.
 
@@ -230,8 +230,9 @@ All three textbook theorems below were completely proved internally using pure M
 | `lem_recovery` | `Transport/Recovery.lean:3211` | Lemma 3.6 (`lem:recovery` (a)--(b)) | Standard + 9 `Phase2External` (`EXT-OT-3`, `EXT-CVX-3a/3b/3c`, `EXT-PDE-1`, `EXT-PDE-2a/2b/2c`, `EXT-GMT-1`) |
 | `thm_main` | `Transport/MainTheorem.lean:343` | **Main Theorem 1** (`thm:main`) | Standard + same 9 `Phase2External` (3 of 12 unused) |
 | `thm_main_euclidean_spectrum` | `Transport/MainTheorem.lean:641` | **End-to-End Corollary 2.1** (`cor:euclidean-spectrum`) | Same 9 `Phase2External` |
-| `thm_derivatives_unconditional` | `Transport/MainTheorem.lean:746` | **Unconditional Main Theorem 2** (`thm:derivatives`) | Same 9 `Phase2External` + `EXT-OT-1b` + 3 `Phase3External` |
-| `thm_derivatives_gaussian_inference_unconditional` | `Transport/MainTheorem.lean:903` | **Unconditional Corollary 4.3** (`cor:gaussian-inference`) | Same as `thm_derivatives_unconditional` |
+| `thm_derivatives_unconditional` | `Transport/MainTheorem.lean:748` | **Unconditional Main Theorem 2** (`thm:derivatives`) | Same 9 `Phase2External` + `EXT-OT-1b` + 3 `Phase3External` |
+| `thm_derivatives_gaussian_inference_unconditional` | `Transport/MainTheorem.lean:914` | **Unconditional Corollary 4.5** (`cor:gaussian-inference`) | Same as `thm_derivatives_unconditional` |
+| `thm_derivatives_unconditional_ofPartition`, `_ofQuadrature` | `Transport/MainTheorem.lean:987,1061` | **Remark 4.4 (a)--(b)** (`rmk:review-quadrature`) | Same as `thm_derivatives_unconditional` (0 extra axioms for the reductions) |
 
 ### 6d. Formalization Conventions ([ERRATA-AND-DEVIATIONS.md](ERRATA-AND-DEVIATIONS.md))
 - `[NeZero d]` ($d \ge 1$) for `μHE[d - 1]` and divergence theorem.
@@ -249,7 +250,7 @@ All three textbook theorems below were completely proved internally using pure M
 - `LaguerreLaplacian/External/Phase3External.lean` (3 incremental textbook axioms: `ext_semiDiscrete_kantorovich_hasFDerivAt` `L55`, `ext_semiDiscrete_cellMass_contDiff` `L68`, `ext_gauss_green_ibp_lipschitz` `L85`)
 - `LaguerreLaplacian/Derivatives/DiscreteDerivative.lean` (`lem_review_discrete_derivative` `L1206`)
 - `LaguerreLaplacian/Derivatives/Observations.lean` (`lem_review_observations` `L159`)
-- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`thm_derivatives` `L2110`, `thm_derivatives_gaussian_inference` `L2636`)
+- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`thm_derivatives` `L2352`, `thm_derivatives_gaussian_inference` `L2885`, `ofPartition_*` `L3021,3129`, `ofQuadrature_*` `L3516,3563`)
 
 ### 7a. Key Definitions (`Derivatives/Defs.lean`)
 
@@ -257,8 +258,8 @@ All three textbook theorems below were completely proved internally using pure M
 |---|---|---|
 | `vecDivOn`, `obsWeight`, `obsWeightLp` | `73-109` | Divergence within compact convex `Ω` (`uniqueDiffOn_convex`), IBP weight `h_g = -ρ⁻¹ div_Ω(ρ g) ∈ C(Ω)`, and canonical `L²(μ)` representative. |
 | `*OfSeeds` helpers (`laguerreCellOfSeeds`, `cellMassMap`, `kantorovichFunctionalOfSeeds`, `kantorovichGradCLM`, `graphLaplacianOfSeeds`, `rawDiscretePotential`, `meanZeroDiscretePotentialLp`, `cellReconstructionOfSeeds`, `discreteTargetMeasure`, `discreteTargetOfSeeds`) | `120-326` | Unbundled seed-indexed versions keeping seeds `z` fixed while masses `m(θ)` vary smoothly, each equipped with a 1-line `rfl`/iff bridge to `Transport.Defs`'s `DiscreteTarget`-bundled definitions. |
-| `densityOn`, `targetMeasure`, `TargetPartitionSeq`, `partitionMass` | `337-468` | Parametric target density `p_θ 1_Y`, measure `ν_θ = p_θ 1_Y dy` (proved probability measure from `TargetPartitionSeq`), mesh-vanishing target partition sequence indexed by `k : ℕ`, and cell masses `m_k^i(θ) = ∫_{P_k^i} p_θ dy`. |
-| `scoreMap`, `scorePullbackLp`, `avgObservation`, `obsVec` | `473-568` | Score `s_{θ,a}(y) = (∂_{θ_a} p_θ)(y) / p_θ(y)` on `closure Y`, `L²(μ)` pullback `s_{θ,a} ∘ ∇φ_θ`, scalar averaged observation `∫_Ω ⟪g, ∇φ_θ⟫ dμ`, and vector observation `S(θ) ∈ EuclideanSpace ℝ (Fin q)` matching `LaguerreLaplacian.gaussian_inference` verbatim. |
+| `densityOn`, `targetMeasure`, `TargetPartitionSeq`, `partitionMass`, `FixedSeedTargetSeq`, `QuadratureSeq`, `quadratureMass` | `337-532` | Parametric target density `p_θ 1_Y`, measure `ν_θ = p_θ 1_Y dy`, general fixed-seed discrete targets `FixedSeedTargetSeq` (`m_k^i(θ)` positive, `C¹`, summing to `1`), plus the two natural constructions from Remark 4.4: shrinking target partitions (`TargetPartitionSeq`, `partitionMass`) and positive quadrature rules (`QuadratureSeq`, `quadratureMass`). |
+| `scoreMap`, `scorePullbackLp`, `avgObservation`, `obsVec` | `534-631` | Score `s_{θ,a}(y) = (∂_{θ_a} p_θ)(y) / p_θ(y)` on `closure Y`, `L²(μ)` pullback `s_{θ,a} ∘ ∇φ_θ`, scalar averaged observation `∫_Ω ⟪g, ∇φ_θ⟫ dμ`, and vector observation `S(θ) ∈ EuclideanSpace ℝ (Fin q)` matching `LaguerreLaplacian.gaussian_inference` verbatim. |
 
 ### 7b. Proved Transport-Derivative Theorems
 
@@ -266,12 +267,13 @@ All three textbook theorems below were completely proved internally using pure M
 |---|---|---|---|
 | `lem_review_discrete_derivative` | `Derivatives/DiscreteDerivative.lean:1206` | Lemma 4.1 (`lem:review-discrete-derivative`) | Standard + `EXT-OT-1b` (`ext_semiDiscrete_balanced_exists`, `ext_semiDiscrete_kantorovich_hasFDerivAt`), `EXT-OT-4` (`ext_semiDiscrete_cellMass_contDiff`) |
 | `lem_review_observations` | `Derivatives/Observations.lean:159` | Lemma 4.2 (`lem:review-observations`) | Standard + `EXT-PDE-1b` (`ext_gauss_green_ibp_lipschitz`) |
-| `thm_derivatives` | `Derivatives/TransportDerivatives.lean:2110` | Main Theorem 2 (`thm:derivatives`) | Standard + `EXT-OT-1b`, `EXT-OT-3`, `EXT-OT-4`, `EXT-PDE-1b` (`EXT-OT-2` and `EXT-CVX-1` unused) |
-| `thm_derivatives_gaussian_inference` | `Derivatives/TransportDerivatives.lean:2636` | End-to-end `thm:derivatives` + `cor:gaussian-inference` | Same as `thm_derivatives` (unconditionally discharged in `Transport/MainTheorem.lean:903`) |
+| `thm_derivatives` | `Derivatives/TransportDerivatives.lean:2352` | Main Theorem 2 (`thm:derivatives`) | Standard + `EXT-OT-1b`, `EXT-OT-3`, `EXT-OT-4`, `EXT-PDE-1b` (`EXT-OT-2` and `EXT-CVX-1` unused) |
+| `thm_derivatives_gaussian_inference` | `Derivatives/TransportDerivatives.lean:2885` | End-to-end `thm:derivatives` + `cor:gaussian-inference` | Same as `thm_derivatives` (unconditionally discharged in `Transport/MainTheorem.lean:914`) |
+| `ofPartition_target_unif`, `ofPartition_score_unif`, `ofQuadrature_target_unif`, `ofQuadrature_score_unif` | `Derivatives/TransportDerivatives.lean:3021,3129,3516,3563` | Remark 4.4 (a)--(b) (`rmk:review-quadrature`) | **Standard only** (zero custom axioms) |
 
 ### 7c. Formalization Conventions ([ERRATA-AND-DEVIATIONS.md](ERRATA-AND-DEVIATIONS.md))
 - Compositional interfaces (`hker` from `lem_poincare`, `hMain` from `thm_main` (i)) + unbundled `*OfSeeds` bridges.
-- `[CompactSpace (closure Y)]` for `C(closure Y, ℝ)` norm + `TargetPartitionSeq` indexed by `k : ℕ`.
+- `[CompactSpace (closure Y)]` for `C(closure Y, ℝ)` norm + `FixedSeedTargetSeq` (with `TargetPartitionSeq` and `QuadratureSeq` specializations) indexed by `k : ℕ`.
 - Explicit `φLp` witness avoiding `dite` fallbacks.
 - Choice-free arbitrary balanced weights `w k θ` in `thm_derivatives` (shift-invariance eliminates zero-sum/`C¹` hypotheses on `w`).
 

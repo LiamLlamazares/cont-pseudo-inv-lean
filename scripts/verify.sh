@@ -100,6 +100,12 @@ import LaguerreLaplacian
 #print axioms LaguerreLaplacian.thm_main_euclidean_spectrum
 #print axioms LaguerreLaplacian.thm_derivatives_unconditional
 #print axioms LaguerreLaplacian.thm_derivatives_gaussian_inference_unconditional
+#print axioms LaguerreLaplacian.Derivatives.ofPartition_target_unif
+#print axioms LaguerreLaplacian.Derivatives.ofPartition_score_unif
+#print axioms LaguerreLaplacian.Derivatives.ofQuadrature_target_unif
+#print axioms LaguerreLaplacian.Derivatives.ofQuadrature_score_unif
+#print axioms LaguerreLaplacian.thm_derivatives_unconditional_ofPartition
+#print axioms LaguerreLaplacian.thm_derivatives_unconditional_ofQuadrature
 #print axioms LaguerreLaplacian.thm_jumps
 EOF
 )"

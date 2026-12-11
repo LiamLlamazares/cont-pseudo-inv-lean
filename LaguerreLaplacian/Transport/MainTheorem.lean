@@ -740,10 +740,251 @@ private lemma kernel_graphLaplacianOfSeeds_const {d N : ℕ} [NeZero d] [NeZero 
   linarith
 
 open scoped Classical in
-/-- **Unconditional Main Theorem 2 (`thm:derivatives`, `sections/setting.tex:332-342`):**
+/-- **Unconditional Main Theorem 2 (`thm:derivatives`, `sections/setting.tex`):**
 Direct end-to-end composition of Phase 2 (`lem_poincare`, `thm_main`) into Phase 3's
-`Derivatives.thm_derivatives`, discharging both `hker` and `hMain` from `(H1)` and `(R)`. -/
+`Derivatives.thm_derivatives`, discharging both `hker` and `hMain` from `(H1)` and `(R)`
+for an arbitrary sequence of fixed-seed discrete targets satisfying compact-uniform narrow
+and score convergence (`eq:discrete-target-uniform`--`eq:discrete-score-uniform`). -/
 theorem thm_derivatives_unconditional {d r : ℕ} [NeZero d]
+    (src : SourceData d)
+    (Y : Set (EuclideanSpace ℝ (Fin d))) [CompactSpace (closure Y)]
+    (hY_meas : MeasurableSet Y)
+    {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (hp_diff : ContDiffOn ℝ 1 p D)
+    (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
+    (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
+    (T : FixedSeedTargetSeq d r Y D)
+    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
+      TendstoUniformlyOn
+        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+    (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
+      TendstoUniformlyOn
+        (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
+          |fderiv ℝ (T.m k) θ (EuclideanSpace.single a 1) i / T.m k θ i -
+            scoreMap p θ a (T.z k i)|))
+        (fun _ ↦ (0 : ℝ)) atTop K)
+    (w : ∀ k, EuclideanSpace ℝ (Fin r) → Fin (T.n k) → ℝ)
+    (hw : ∀ k, ∀ θ ∈ D, cellMassMap src (T.z k) (w k θ) = T.m k θ)
+    (φ : EuclideanSpace ℝ (Fin r) → EuclideanSpace ℝ (Fin d) → ℝ)
+    (hφ : ∀ θ ∈ D, IsBrenierPotential src (closure Y) (targetMeasure Y (p θ)) (φ θ))
+    (hφ_mean : ∀ θ ∈ D, ∫ x, φ θ x ∂src.μ = 0)
+    (lam Lam : EuclideanSpace ℝ (Fin r) → ℝ)
+    (hR : ∀ θ ∈ D, RegularTransportBounds src.Ω (φ θ) (lam θ) (Lam θ)) :
+    let hcomp : IsCompact (closure Y) := isCompact_iff_compactSpace.mpr inferInstance
+    let Q : EuclideanSpace ℝ (Fin r) → NonnegQuadraticForm (Lp ℝ 2 src.μ) := fun θ =>
+      if hθ : θ ∈ D then
+        letI : IsProbabilityMeasure (targetMeasure Y (p θ)) :=
+          isProbabilityMeasure_targetMeasure hY_meas
+            (fun y => (hp_pos θ hθ y).le) (hp_prob θ hθ)
+        regularQuadraticForm src
+          ((hφ θ hθ).continuous hcomp (targetMeasure_compl_closure_eq_zero (p θ))).continuousOn
+          (hR θ hθ)
+      else
+        { domain := sobolevH1 src
+          form := 0
+          nonneg := fun _ => le_rfl }
+    let hDense : ∀ θ ∈ D, Dense ((Q θ).domain : Set (Lp ℝ 2 src.μ)) := fun θ hθ => by
+      dsimp only [Q]; simp only [hθ, ↓reduceDIte]; exact dense_sobolevH1 src
+    (∃ φLp : EuclideanSpace ℝ (Fin r) → Lp ℝ 2 src.μ,
+      (∀ θ ∈ D, (φLp θ : EuclideanSpace ℝ (Fin d) → ℝ) =ᵐ[src.μ] φ θ) ∧
+      ContDiffOn ℝ 1 φLp D ∧
+      (∀ θ (hθ : θ ∈ D), ∀ a : Fin r,
+        let L := (Q θ).associatedOperator (hDense θ hθ)
+        let rhs := scorePullbackLp src p θ (hp_pos θ hθ) a (φ θ)
+        let dφ := fderiv ℝ φLp θ (EuclideanSpace.single a 1)
+        (dφ ∈ (Q θ).domain ∧
+          (∫ x, dφ x ∂src.μ = 0) ∧
+          ∃ hu : dφ ∈ L.domain, L ⟨dφ, hu⟩ = rhs) ∧
+        (∀ u' : (Q θ).domain, (∫ x, (u' : Lp ℝ 2 src.μ) x ∂src.μ = 0) →
+          (∃ hu' : (u' : Lp ℝ 2 src.μ) ∈ L.domain, L ⟨u', hu'⟩ = rhs) →
+          (u' : Lp ℝ 2 src.μ) = dφ)) ∧
+      (∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
+        TendstoUniformlyOn
+          (fun k θ ↦ fderiv ℝ (fun θ' ↦ meanZeroDiscretePotentialLp src (T.z k) (w k θ')) θ
+            (EuclideanSpace.single a 1))
+          (fun θ ↦ fderiv ℝ φLp θ (EuclideanSpace.single a 1)) atTop K)) ∧
+    (ContDiffOn ℝ 1 src.ρ src.Ω →
+      ∀ {q : ℕ} (g : Fin q → EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d)),
+        (∀ ℓ, ContDiffOn ℝ 1 (g ℓ) src.Ω) →
+        (∀ ℓ, ∀ᵐ x ∂((μHE[d - 1] : Measure (EuclideanSpace ℝ (Fin d))).restrict (frontier src.Ω)),
+          ∀ u, IsOutwardUnitNormal src.Ω x u → ⟪g ℓ x, u⟫ = 0) →
+        ContDiffOn ℝ 1 (obsVec src g φ) D ∧
+        (∀ k, ContDiffOn ℝ 1
+          (fun θ ↦ obsVec src g (fun θ' ↦ rawDiscretePotential (T.z k) (w k θ')) θ) D) ∧
+        (∀ K, IsCompact K → K ⊆ D →
+          TendstoUniformlyOn
+            (fun k θ ↦ obsVec src g (fun θ' ↦ rawDiscretePotential (T.z k) (w k θ')) θ)
+            (obsVec src g φ) atTop K ∧
+          TendstoUniformlyOn
+            (fun k θ ↦ fderiv ℝ
+              (fun θ' ↦ obsVec src g (fun θ'' ↦ rawDiscretePotential (T.z k) (w k θ'')) θ') θ)
+            (fderiv ℝ (obsVec src g φ)) atTop K)) := by
+  classical
+  have hcomp : IsCompact (closure Y) := isCompact_iff_compactSpace.mpr inferInstance
+  let Q : EuclideanSpace ℝ (Fin r) → NonnegQuadraticForm (Lp ℝ 2 src.μ) := fun θ =>
+    if hθ : θ ∈ D then
+      letI : IsProbabilityMeasure (targetMeasure Y (p θ)) :=
+        isProbabilityMeasure_targetMeasure hY_meas
+          (fun y => (hp_pos θ hθ y).le) (hp_prob θ hθ)
+      regularQuadraticForm src
+        ((hφ θ hθ).continuous hcomp (targetMeasure_compl_closure_eq_zero (p θ))).continuousOn
+        (hR θ hθ)
+    else
+      { domain := sobolevH1 src
+        form := 0
+        nonneg := fun _ => le_rfl }
+  have hDense : ∀ θ ∈ D, Dense ((Q θ).domain : Set (Lp ℝ 2 src.μ)) := fun θ hθ => by
+    dsimp only [Q]; simp only [hθ, ↓reduceDIte]; exact dense_sobolevH1 src
+  refine thm_derivatives src Y hY_meas hD p hp_diff hp_pos hp_prob T hTarget_unif hScore_unif
+    w hw φ hφ hφ_mean Q hDense ?_ ?_
+  · intro k w' hm_pos u hLu
+    have : NeZero (T.n k) := T.neZero_n k
+    exact kernel_graphLaplacianOfSeeds_const src Y (T.z k) (T.z_inj k) (T.z_mem k) w' hm_pos u hLu
+  · intro θ hθ n_seq _ z_seq hz_inj hz_mem m_seq hm_pos hm_sum w_seq hw_seq hH2_seq b_seq b
+      hb_zero hb_tend
+    let _ : IsProbabilityMeasure (targetMeasure Y (p θ)) :=
+      isProbabilityMeasure_targetMeasure hY_meas
+        (fun y => (hp_pos θ hθ y).le) (hp_prob θ hθ)
+    let T_seq : ℕ → DiscreteTarget d (closure Y) := fun j =>
+      { n := n_seq j, z := z_seq j, z_mem := hz_mem j, z_inj := hz_inj j,
+        m := m_seq j, m_pos := hm_pos j, m_sum := hm_sum j }
+    have hw_seq' : ∀ j, IsDiscreteKantorovichPotential src (T_seq j) (w_seq j) := fun j =>
+      (cellMassMap_eq_iff_isDiscreteKantorovichPotential src (T_seq j) (w_seq j)).mp (hw_seq j)
+    have hH2_seq' : Tendsto (fun j => (T_seq j).measure.toProbabilityMeasure) atTop
+        (𝓝 (targetMeasure Y (p θ)).toProbabilityMeasure) := hH2_seq
+    have hweak : Tendsto (fun j => toWeakSpace ℝ (Lp ℝ 2 src.μ)
+          (cellReconstruction src (T_seq j) (w_seq j) (hw_seq' j) ⟨b_seq j⟩))
+        atTop (𝓝 (toWeakSpace ℝ (Lp ℝ 2 src.μ) b)) :=
+      ((toWeakSpaceCLM ℝ (Lp ℝ 2 src.μ)).continuous.tendsto b).comp hb_tend
+    have hb_orth : ∀ j, ⟪(⟨b_seq j⟩ : WeightedVec (T_seq j).m (T_seq j).m_pos),
+        WeightedVec.ones⟫ = 0 := fun j => by
+      change ∑ i, m_seq j i * b_seq j i * 1 = 0
+      simpa only [mul_one] using hb_zero j
+    have hmain := (thm_main src hcomp T_seq w_seq hw_seq'
+      (targetMeasure_compl_closure_eq_zero (p θ)) hH2_seq' (hφ θ hθ) (hR θ hθ)).2.1
+      (fun j => ⟨b_seq j⟩) b hb_orth hweak
+    obtain ⟨_, _, u, hu_sol, hu_uniq, _, hu_conv⟩ := hmain
+    have hQ_eq : Q θ = regularQuadraticForm src
+        ((hφ θ hθ).continuous hcomp (targetMeasure_compl_closure_eq_zero (p θ))).continuousOn
+        (hR θ hθ) := by
+      dsimp only [Q]; simp only [hθ, ↓reduceDIte]
+    have hcast : ∀ (Q₁ Q₂ : NonnegQuadraticForm (Lp ℝ 2 src.μ)) (hQ : Q₁ = Q₂)
+        (hD₁ : Dense (Q₁.domain : Set (Lp ℝ 2 src.μ)))
+        (hD₂ : Dense (Q₂.domain : Set (Lp ℝ 2 src.μ))),
+        (∃ u : Q₂.domain,
+          ((∫ x, (u : Lp ℝ 2 src.μ) x ∂src.μ = 0) ∧
+            ∃ hu : (u : Lp ℝ 2 src.μ) ∈ (Q₂.associatedOperator hD₂).domain,
+              Q₂.associatedOperator hD₂ ⟨u, hu⟩ = b) ∧
+          (∀ u' : Q₂.domain, (∫ x, (u' : Lp ℝ 2 src.μ) x ∂src.μ = 0) →
+            (∃ hu' : (u' : Lp ℝ 2 src.μ) ∈ (Q₂.associatedOperator hD₂).domain,
+              Q₂.associatedOperator hD₂ ⟨u', hu'⟩ = b) → u' = u) ∧
+          ∀ (u_seq : ∀ j, Fin (n_seq j) → ℝ),
+            (∀ j, (∑ i, m_seq j i * u_seq j i = 0) ∧
+              graphLaplacianOfSeeds src (z_seq j) (w_seq j) *ᵥ u_seq j =
+                Matrix.diagonal (m_seq j) *ᵥ b_seq j) →
+            Tendsto (fun j ↦ cellReconstructionOfSeeds src (z_seq j) (w_seq j) (u_seq j))
+              atTop (𝓝 (u : Lp ℝ 2 src.μ))) →
+        (∃ u : Q₁.domain,
+          ((∫ x, (u : Lp ℝ 2 src.μ) x ∂src.μ = 0) ∧
+            ∃ hu : (u : Lp ℝ 2 src.μ) ∈ (Q₁.associatedOperator hD₁).domain,
+              Q₁.associatedOperator hD₁ ⟨u, hu⟩ = b) ∧
+          (∀ u' : Q₁.domain, (∫ x, (u' : Lp ℝ 2 src.μ) x ∂src.μ = 0) →
+            (∃ hu' : (u' : Lp ℝ 2 src.μ) ∈ (Q₁.associatedOperator hD₁).domain,
+              Q₁.associatedOperator hD₁ ⟨u', hu'⟩ = b) → u' = u) ∧
+          ∀ (u_seq : ∀ j, Fin (n_seq j) → ℝ),
+            (∀ j, (∑ i, m_seq j i * u_seq j i = 0) ∧
+              graphLaplacianOfSeeds src (z_seq j) (w_seq j) *ᵥ u_seq j =
+                Matrix.diagonal (m_seq j) *ᵥ b_seq j) →
+            Tendsto (fun j ↦ cellReconstructionOfSeeds src (z_seq j) (w_seq j) (u_seq j))
+              atTop (𝓝 (u : Lp ℝ 2 src.μ))) := by
+      rintro _ _ rfl _ _ h; exact h
+    refine hcast (Q θ) _ hQ_eq (hDense θ hθ) (dense_sobolevH1 src) ⟨u, hu_sol, hu_uniq, ?_⟩
+    intro u_seq hu_seq
+    refine (hu_conv (fun j => ⟨u_seq j⟩) fun j => ⟨?_, ?_⟩).1
+    · change ∑ i, m_seq j i * u_seq j i * 1 = 0
+      simpa only [mul_one] using (hu_seq j).1
+    · exact (graphOp_eq_iff_mulVec src (T_seq j) (w_seq j) ⟨u_seq j⟩ ⟨b_seq j⟩).mpr (hu_seq j).2
+
+/-- **Unconditional Corollary 4.5 (`cor:gaussian-inference`):**
+End-to-end Phase 2 → Phase 3 → Phase 1 Bayesian Gaussian inference directly from `(H1)` and `(R)`
+for an arbitrary fixed-seed target sequence satisfying `eq:discrete-target-uniform`--
+`eq:discrete-score-uniform`. -/
+theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d]
+    (src : SourceData d)
+    (Y : Set (EuclideanSpace ℝ (Fin d))) [CompactSpace (closure Y)]
+    (hY_meas : MeasurableSet Y)
+    {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (hp_diff : ContDiffOn ℝ 1 p D)
+    (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
+    (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
+    (T : FixedSeedTargetSeq d r Y D)
+    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
+      TendstoUniformlyOn
+        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+    (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
+      TendstoUniformlyOn
+        (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
+          |fderiv ℝ (T.m k) θ (EuclideanSpace.single a 1) i / T.m k θ i -
+            scoreMap p θ a (T.z k i)|))
+        (fun _ ↦ (0 : ℝ)) atTop K)
+    (w : ∀ k, EuclideanSpace ℝ (Fin r) → Fin (T.n k) → ℝ)
+    (hw : ∀ k, ∀ θ ∈ D, cellMassMap src (T.z k) (w k θ) = T.m k θ)
+    (φ : EuclideanSpace ℝ (Fin r) → EuclideanSpace ℝ (Fin d) → ℝ)
+    (hφ : ∀ θ ∈ D, IsBrenierPotential src (closure Y) (targetMeasure Y (p θ)) (φ θ))
+    (hφ_mean : ∀ θ ∈ D, ∫ x, φ θ x ∂src.μ = 0)
+    (lam Lam : EuclideanSpace ℝ (Fin r) → ℝ)
+    (hR : ∀ θ ∈ D, RegularTransportBounds src.Ω (φ θ) (lam θ) (Lam θ))
+    (hρ : ContDiffOn ℝ 1 src.ρ src.Ω)
+    (g : Fin q → EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d))
+    (hg : ∀ ℓ, ContDiffOn ℝ 1 (g ℓ) src.Ω)
+    (hg_bdry : ∀ ℓ,
+      ∀ᵐ x ∂((μHE[d - 1] : Measure (EuclideanSpace ℝ (Fin d))).restrict (frontier src.Ω)),
+      ∀ u, IsOutwardUnitNormal src.Ω x u → ⟪g ℓ x, u⟫ = 0)
+    (y : EuclideanSpace ℝ (Fin q))
+    {Γ : Matrix (Fin q) (Fin q) ℝ} (hΓ : Γ.PosDef) :
+    let S := obsVec src g φ
+    let S_N := fun k θ ↦ obsVec src g (fun θ' ↦ rawDiscretePotential (T.z k) (w k θ')) θ
+    (∀ K, IsCompact K → K ⊆ D →
+      TendstoUniformlyOn (fun N ↦ negLogLikelihood Γ y (S_N N))
+        (negLogLikelihood Γ y S) atTop K ∧
+      TendstoUniformlyOn (fun N ↦ gradient (negLogLikelihood Γ y (S_N N)))
+        (gradient (negLogLikelihood Γ y S)) atTop K ∧
+      TendstoUniformlyOn (fun N ↦ gaussNewtonMatrix Γ (S_N N))
+        (gaussNewtonMatrix Γ S) atTop K) ∧
+    (∀ K, IsCompact K → K ⊆ D →
+      ∀ (π₀ : Measure (EuclideanSpace ℝ (Fin r))),
+        [IsProbabilityMeasure π₀] → π₀.support ⊆ K →
+        Tendsto (fun N ↦
+          tvDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
+            (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0) ∧
+        Tendsto (fun N ↦
+          hellingerDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
+            (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0)) ∧
+    (∀ θbar ∈ D, ∀ (θ₀ : EuclideanSpace ℝ (Fin r)) {C₀ : Matrix (Fin r) (Fin r) ℝ},
+      C₀.PosDef →
+      (multivariateGaussian θ₀ C₀).tilted
+        (fun θ ↦ -negLogLikelihood Γ y (affineObservationModel S θbar) θ) =
+        multivariateGaussian
+          (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
+          (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)) ∧
+      Tendsto (fun N ↦
+        affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+        atTop (𝓝 (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))) ∧
+      Tendsto (fun N ↦
+        affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar))
+        atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)))) := by
+  have h := (thm_derivatives_unconditional src Y hY_meas hD p hp_diff hp_pos hp_prob T
+    hTarget_unif hScore_unif w hw φ hφ hφ_mean lam Lam hR).2 hρ g hg hg_bdry
+  exact LaguerreLaplacian.gaussian_inference hD h.1 h.2.1 h.2.2 y hΓ
+
+open scoped Classical in
+/-- **Specialization (`rmk:review-quadrature` (a)):** Unconditional Main Theorem 2 for shrinking
+target partitions `P : TargetPartitionSeq d Y`. -/
+theorem thm_derivatives_unconditional_ofPartition {d r : ℕ} [NeZero d]
     (src : SourceData d)
     (Y : Set (EuclideanSpace ℝ (Fin d))) [CompactSpace (closure Y)]
     {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
@@ -807,157 +1048,87 @@ theorem thm_derivatives_unconditional {d r : ℕ} [NeZero d]
           TendstoUniformlyOn
             (fun k θ ↦ fderiv ℝ
               (fun θ' ↦ obsVec src g (fun θ'' ↦ rawDiscretePotential (P.z k) (w k θ'')) θ') θ)
-            (fderiv ℝ (obsVec src g φ)) atTop K)) := by
-  classical
-  have hcomp : IsCompact (closure Y) := isCompact_iff_compactSpace.mpr inferInstance
-  let Q : EuclideanSpace ℝ (Fin r) → NonnegQuadraticForm (Lp ℝ 2 src.μ) := fun θ =>
-    if hθ : θ ∈ D then
-      letI : IsProbabilityMeasure (targetMeasure Y (p θ)) :=
-        isProbabilityMeasure_targetMeasure P.measurableSet_Y
-          (fun y => (hp_pos θ hθ y).le) (hp_prob θ hθ)
-      regularQuadraticForm src
-        ((hφ θ hθ).continuous hcomp (targetMeasure_compl_closure_eq_zero (p θ))).continuousOn
-        (hR θ hθ)
-    else
-      { domain := sobolevH1 src
-        form := 0
-        nonneg := fun _ => le_rfl }
-  have hDense : ∀ θ ∈ D, Dense ((Q θ).domain : Set (Lp ℝ 2 src.μ)) := fun θ hθ => by
-    dsimp only [Q]; simp only [hθ, ↓reduceDIte]; exact dense_sobolevH1 src
-  refine thm_derivatives src Y hD p hp_diff hp_pos hp_prob P w hw φ hφ hφ_mean Q hDense ?_ ?_
-  · intro k w' hm_pos u hLu
-    have : NeZero (P.n k) := P.neZero_n k
-    have hz_inj : Function.Injective (P.z k) := fun i j hij => by
-      by_contra hne
-      exact Set.disjoint_left.mp (P.pairwise_disjoint k hne) (P.z_mem k i) (hij ▸ P.z_mem k j)
-    exact kernel_graphLaplacianOfSeeds_const src Y (P.z k) hz_inj
-      (fun i => subset_closure (P.subset_Y k i (P.z_mem k i))) w' hm_pos u hLu
-  · intro θ hθ n_seq _ z_seq hz_inj hz_mem m_seq hm_pos hm_sum w_seq hw_seq hH2_seq b_seq b
-      hb_zero hb_tend
-    let _ : IsProbabilityMeasure (targetMeasure Y (p θ)) :=
-      isProbabilityMeasure_targetMeasure P.measurableSet_Y
-        (fun y => (hp_pos θ hθ y).le) (hp_prob θ hθ)
-    let T_seq : ℕ → DiscreteTarget d (closure Y) := fun j =>
-      { n := n_seq j, z := z_seq j, z_mem := hz_mem j, z_inj := hz_inj j,
-        m := m_seq j, m_pos := hm_pos j, m_sum := hm_sum j }
-    have hw_seq' : ∀ j, IsDiscreteKantorovichPotential src (T_seq j) (w_seq j) := fun j =>
-      (cellMassMap_eq_iff_isDiscreteKantorovichPotential src (T_seq j) (w_seq j)).mp (hw_seq j)
-    have hH2_seq' : Tendsto (fun j => (T_seq j).measure.toProbabilityMeasure) atTop
-        (𝓝 (targetMeasure Y (p θ)).toProbabilityMeasure) := hH2_seq
-    have hweak : Tendsto (fun j => toWeakSpace ℝ (Lp ℝ 2 src.μ)
-          (cellReconstruction src (T_seq j) (w_seq j) (hw_seq' j) ⟨b_seq j⟩))
-        atTop (𝓝 (toWeakSpace ℝ (Lp ℝ 2 src.μ) b)) :=
-      ((toWeakSpaceCLM ℝ (Lp ℝ 2 src.μ)).continuous.tendsto b).comp hb_tend
-    have hb_orth : ∀ j, ⟪(⟨b_seq j⟩ : WeightedVec (T_seq j).m (T_seq j).m_pos),
-        WeightedVec.ones⟫ = 0 := fun j => by
-      change ∑ i, m_seq j i * b_seq j i * 1 = 0
-      simpa only [mul_one] using hb_zero j
-    have hmain := (thm_main src hcomp T_seq w_seq hw_seq'
-      (targetMeasure_compl_closure_eq_zero (p θ)) hH2_seq' (hφ θ hθ) (hR θ hθ)).2.1
-      (fun j => ⟨b_seq j⟩) b hb_orth hweak
-    obtain ⟨_, _, u, hu_sol, hu_uniq, _, hu_conv⟩ := hmain
-    have hQ_eq : Q θ = regularQuadraticForm src
-        ((hφ θ hθ).continuous hcomp (targetMeasure_compl_closure_eq_zero (p θ))).continuousOn
-        (hR θ hθ) := by
-      dsimp only [Q]; simp only [hθ, ↓reduceDIte]
-    have hcast : ∀ (Q₁ Q₂ : NonnegQuadraticForm (Lp ℝ 2 src.μ)) (hQ : Q₁ = Q₂)
-        (hD₁ : Dense (Q₁.domain : Set (Lp ℝ 2 src.μ)))
-        (hD₂ : Dense (Q₂.domain : Set (Lp ℝ 2 src.μ))),
-        (∃ u : Q₂.domain,
-          ((∫ x, (u : Lp ℝ 2 src.μ) x ∂src.μ = 0) ∧
-            ∃ hu : (u : Lp ℝ 2 src.μ) ∈ (Q₂.associatedOperator hD₂).domain,
-              Q₂.associatedOperator hD₂ ⟨u, hu⟩ = b) ∧
-          (∀ u' : Q₂.domain, (∫ x, (u' : Lp ℝ 2 src.μ) x ∂src.μ = 0) →
-            (∃ hu' : (u' : Lp ℝ 2 src.μ) ∈ (Q₂.associatedOperator hD₂).domain,
-              Q₂.associatedOperator hD₂ ⟨u', hu'⟩ = b) → u' = u) ∧
-          ∀ (u_seq : ∀ j, Fin (n_seq j) → ℝ),
-            (∀ j, (∑ i, m_seq j i * u_seq j i = 0) ∧
-              graphLaplacianOfSeeds src (z_seq j) (w_seq j) *ᵥ u_seq j =
-                Matrix.diagonal (m_seq j) *ᵥ b_seq j) →
-            Tendsto (fun j ↦ cellReconstructionOfSeeds src (z_seq j) (w_seq j) (u_seq j))
-              atTop (𝓝 (u : Lp ℝ 2 src.μ))) →
-        (∃ u : Q₁.domain,
-          ((∫ x, (u : Lp ℝ 2 src.μ) x ∂src.μ = 0) ∧
-            ∃ hu : (u : Lp ℝ 2 src.μ) ∈ (Q₁.associatedOperator hD₁).domain,
-              Q₁.associatedOperator hD₁ ⟨u, hu⟩ = b) ∧
-          (∀ u' : Q₁.domain, (∫ x, (u' : Lp ℝ 2 src.μ) x ∂src.μ = 0) →
-            (∃ hu' : (u' : Lp ℝ 2 src.μ) ∈ (Q₁.associatedOperator hD₁).domain,
-              Q₁.associatedOperator hD₁ ⟨u', hu'⟩ = b) → u' = u) ∧
-          ∀ (u_seq : ∀ j, Fin (n_seq j) → ℝ),
-            (∀ j, (∑ i, m_seq j i * u_seq j i = 0) ∧
-              graphLaplacianOfSeeds src (z_seq j) (w_seq j) *ᵥ u_seq j =
-                Matrix.diagonal (m_seq j) *ᵥ b_seq j) →
-            Tendsto (fun j ↦ cellReconstructionOfSeeds src (z_seq j) (w_seq j) (u_seq j))
-              atTop (𝓝 (u : Lp ℝ 2 src.μ))) := by
-      rintro _ _ rfl _ _ h; exact h
-    refine hcast (Q θ) _ hQ_eq (hDense θ hθ) (dense_sobolevH1 src) ⟨u, hu_sol, hu_uniq, ?_⟩
-    intro u_seq hu_seq
-    refine (hu_conv (fun j => ⟨u_seq j⟩) fun j => ⟨?_, ?_⟩).1
-    · change ∑ i, m_seq j i * u_seq j i * 1 = 0
-      simpa only [mul_one] using (hu_seq j).1
-    · exact (graphOp_eq_iff_mulVec src (T_seq j) (w_seq j) ⟨u_seq j⟩ ⟨b_seq j⟩).mpr (hu_seq j).2
+            (fderiv ℝ (obsVec src g φ)) atTop K)) :=
+  thm_derivatives_unconditional src Y P.measurableSet_Y hD p hp_diff hp_pos hp_prob
+    (FixedSeedTargetSeq.ofPartition p hp_diff hp_pos hp_prob P)
+    (ofPartition_target_unif p hp_diff hp_pos hp_prob P)
+    (ofPartition_score_unif hD p hp_diff hp_pos hp_prob P)
+    w hw φ hφ hφ_mean lam Lam hR
 
-/-- **Unconditional Corollary 4.3 (`cor:gaussian-inference`):**
-End-to-end Phase 2 → Phase 3 → Phase 1 Bayesian Gaussian inference directly from `(H1)` and `(R)`
-with zero abstract Phase 2 hypotheses remaining. -/
-theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d]
+open scoped Classical in
+/-- **Specialization (`rmk:review-quadrature` (b)):** Unconditional Main Theorem 2 for positive
+quadrature weights `Qseq : QuadratureSeq d Y`. -/
+theorem thm_derivatives_unconditional_ofQuadrature {d r : ℕ} [NeZero d]
     (src : SourceData d)
     (Y : Set (EuclideanSpace ℝ (Fin d))) [CompactSpace (closure Y)]
+    (hY_meas : MeasurableSet Y)
     {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
     (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
     (hp_diff : ContDiffOn ℝ 1 p D)
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
-    (P : TargetPartitionSeq d Y)
-    (w : ∀ k, EuclideanSpace ℝ (Fin r) → Fin (P.n k) → ℝ)
-    (hw : ∀ k, ∀ θ ∈ D, cellMassMap src (P.z k) (w k θ) = partitionMass P p k θ)
+    (Qseq : QuadratureSeq d Y)
+    (w : ∀ k, EuclideanSpace ℝ (Fin r) → Fin (Qseq.n k) → ℝ)
+    (hw : ∀ k, ∀ θ ∈ D, cellMassMap src (Qseq.z k) (w k θ) = quadratureMass Qseq p k θ)
     (φ : EuclideanSpace ℝ (Fin r) → EuclideanSpace ℝ (Fin d) → ℝ)
     (hφ : ∀ θ ∈ D, IsBrenierPotential src (closure Y) (targetMeasure Y (p θ)) (φ θ))
     (hφ_mean : ∀ θ ∈ D, ∫ x, φ θ x ∂src.μ = 0)
     (lam Lam : EuclideanSpace ℝ (Fin r) → ℝ)
-    (hR : ∀ θ ∈ D, RegularTransportBounds src.Ω (φ θ) (lam θ) (Lam θ))
-    (hρ : ContDiffOn ℝ 1 src.ρ src.Ω)
-    (g : Fin q → EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d))
-    (hg : ∀ ℓ, ContDiffOn ℝ 1 (g ℓ) src.Ω)
-    (hg_bdry : ∀ ℓ,
-      ∀ᵐ x ∂((μHE[d - 1] : Measure (EuclideanSpace ℝ (Fin d))).restrict (frontier src.Ω)),
-      ∀ u, IsOutwardUnitNormal src.Ω x u → ⟪g ℓ x, u⟫ = 0)
-    (y : EuclideanSpace ℝ (Fin q))
-    {Γ : Matrix (Fin q) (Fin q) ℝ} (hΓ : Γ.PosDef) :
-    let S := obsVec src g φ
-    let S_N := fun k θ ↦ obsVec src g (fun θ' ↦ rawDiscretePotential (P.z k) (w k θ')) θ
-    (∀ K, IsCompact K → K ⊆ D →
-      TendstoUniformlyOn (fun N ↦ negLogLikelihood Γ y (S_N N))
-        (negLogLikelihood Γ y S) atTop K ∧
-      TendstoUniformlyOn (fun N ↦ gradient (negLogLikelihood Γ y (S_N N)))
-        (gradient (negLogLikelihood Γ y S)) atTop K ∧
-      TendstoUniformlyOn (fun N ↦ gaussNewtonMatrix Γ (S_N N))
-        (gaussNewtonMatrix Γ S) atTop K) ∧
-    (∀ K, IsCompact K → K ⊆ D →
-      ∀ (π₀ : Measure (EuclideanSpace ℝ (Fin r))),
-        [IsProbabilityMeasure π₀] → π₀.support ⊆ K →
-        Tendsto (fun N ↦
-          tvDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
-            (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0) ∧
-        Tendsto (fun N ↦
-          hellingerDist (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y (S_N N) θ))
-            (π₀.tilted (fun θ ↦ -negLogLikelihood Γ y S θ))) atTop (𝓝 0)) ∧
-    (∀ θbar ∈ D, ∀ (θ₀ : EuclideanSpace ℝ (Fin r)) {C₀ : Matrix (Fin r) (Fin r) ℝ},
-      C₀.PosDef →
-      (multivariateGaussian θ₀ C₀).tilted
-        (fun θ ↦ -negLogLikelihood Γ y (affineObservationModel S θbar) θ) =
-        multivariateGaussian
-          (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
-          (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)) ∧
-      Tendsto (fun N ↦
-        affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
-        atTop (𝓝 (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))) ∧
-      Tendsto (fun N ↦
-        affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar))
-        atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)))) := by
-  have h := (thm_derivatives_unconditional src Y hD p hp_diff hp_pos hp_prob P w hw φ hφ hφ_mean
-    lam Lam hR).2 hρ g hg hg_bdry
-  exact LaguerreLaplacian.gaussian_inference hD h.1 h.2.1 h.2.2 y hΓ
+    (hR : ∀ θ ∈ D, RegularTransportBounds src.Ω (φ θ) (lam θ) (Lam θ)) :
+    let hcomp : IsCompact (closure Y) := isCompact_iff_compactSpace.mpr inferInstance
+    let Q : EuclideanSpace ℝ (Fin r) → NonnegQuadraticForm (Lp ℝ 2 src.μ) := fun θ =>
+      if hθ : θ ∈ D then
+        letI : IsProbabilityMeasure (targetMeasure Y (p θ)) :=
+          isProbabilityMeasure_targetMeasure hY_meas
+            (fun y => (hp_pos θ hθ y).le) (hp_prob θ hθ)
+        regularQuadraticForm src
+          ((hφ θ hθ).continuous hcomp (targetMeasure_compl_closure_eq_zero (p θ))).continuousOn
+          (hR θ hθ)
+      else
+        { domain := sobolevH1 src
+          form := 0
+          nonneg := fun _ => le_rfl }
+    let hDense : ∀ θ ∈ D, Dense ((Q θ).domain : Set (Lp ℝ 2 src.μ)) := fun θ hθ => by
+      dsimp only [Q]; simp only [hθ, ↓reduceDIte]; exact dense_sobolevH1 src
+    (∃ φLp : EuclideanSpace ℝ (Fin r) → Lp ℝ 2 src.μ,
+      (∀ θ ∈ D, (φLp θ : EuclideanSpace ℝ (Fin d) → ℝ) =ᵐ[src.μ] φ θ) ∧
+      ContDiffOn ℝ 1 φLp D ∧
+      (∀ θ (hθ : θ ∈ D), ∀ a : Fin r,
+        let L := (Q θ).associatedOperator (hDense θ hθ)
+        let rhs := scorePullbackLp src p θ (hp_pos θ hθ) a (φ θ)
+        let dφ := fderiv ℝ φLp θ (EuclideanSpace.single a 1)
+        (dφ ∈ (Q θ).domain ∧
+          (∫ x, dφ x ∂src.μ = 0) ∧
+          ∃ hu : dφ ∈ L.domain, L ⟨dφ, hu⟩ = rhs) ∧
+        (∀ u' : (Q θ).domain, (∫ x, (u' : Lp ℝ 2 src.μ) x ∂src.μ = 0) →
+          (∃ hu' : (u' : Lp ℝ 2 src.μ) ∈ L.domain, L ⟨u', hu'⟩ = rhs) →
+          (u' : Lp ℝ 2 src.μ) = dφ)) ∧
+      (∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
+        TendstoUniformlyOn
+          (fun k θ ↦ fderiv ℝ (fun θ' ↦ meanZeroDiscretePotentialLp src (Qseq.z k) (w k θ')) θ
+            (EuclideanSpace.single a 1))
+          (fun θ ↦ fderiv ℝ φLp θ (EuclideanSpace.single a 1)) atTop K)) ∧
+    (ContDiffOn ℝ 1 src.ρ src.Ω →
+      ∀ {q : ℕ} (g : Fin q → EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d)),
+        (∀ ℓ, ContDiffOn ℝ 1 (g ℓ) src.Ω) →
+        (∀ ℓ, ∀ᵐ x ∂((μHE[d - 1] : Measure (EuclideanSpace ℝ (Fin d))).restrict (frontier src.Ω)),
+          ∀ u, IsOutwardUnitNormal src.Ω x u → ⟪g ℓ x, u⟫ = 0) →
+        ContDiffOn ℝ 1 (obsVec src g φ) D ∧
+        (∀ k, ContDiffOn ℝ 1
+          (fun θ ↦ obsVec src g (fun θ' ↦ rawDiscretePotential (Qseq.z k) (w k θ')) θ) D) ∧
+        (∀ K, IsCompact K → K ⊆ D →
+          TendstoUniformlyOn
+            (fun k θ ↦ obsVec src g (fun θ' ↦ rawDiscretePotential (Qseq.z k) (w k θ')) θ)
+            (obsVec src g φ) atTop K ∧
+          TendstoUniformlyOn
+            (fun k θ ↦ fderiv ℝ
+              (fun θ' ↦ obsVec src g (fun θ'' ↦ rawDiscretePotential (Qseq.z k) (w k θ'')) θ') θ)
+            (fderiv ℝ (obsVec src g φ)) atTop K)) :=
+  thm_derivatives_unconditional src Y hY_meas hD p hp_diff hp_pos hp_prob
+    (FixedSeedTargetSeq.ofQuadrature p hp_diff hp_pos Qseq)
+    (ofQuadrature_target_unif hD p hp_diff hp_pos hp_prob Qseq)
+    (ofQuadrature_score_unif hY_meas hD p hp_diff hp_pos hp_prob Qseq)
+    w hw φ hφ hφ_mean lam Lam hR
 
 end DerivativesBridge
 
