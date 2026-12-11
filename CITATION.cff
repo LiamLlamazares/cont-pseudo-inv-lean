@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization, please cite the accompanying paper and repository."
+title: "Lean 4 Formalization of 'Limits of Laguerre graph Laplacians and transport derivatives'"
+type: software
+license: Apache-2.0
+repository-code: "https://github.com/LiamLlamazares/cont-pseudo-inv-lean"
+authors:
+  - family-names: Llamazares
+    given-names: Liam
+preferred-citation:
+  type: article
+  title: "Limits of Laguerre graph Laplacians and transport derivatives"
+  authors:
+    - family-names: Lavier
+      given-names: "Théo"
+    - family-names: Llamazares
+      given-names: Liam
+  year: 2026
