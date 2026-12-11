@@ -15,7 +15,9 @@ import Mathlib.Analysis.Calculus.ContDiff.Basic
 import Mathlib.Analysis.Calculus.ContDiff.Operations
 import Mathlib.Analysis.Calculus.Deriv.Comp
 import Mathlib.Analysis.Calculus.Deriv.Slope
+import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Calculus.Rademacher
+import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
@@ -746,10 +748,295 @@ private lemma tendsto_discreteTargetMeasure {d r : ℕ}
     (∫ y, densityOn Y (p θ) y * η y ∂volume)
   linarith
 
+/-- Operator norm bound on `EuclideanSpace ℝ (Fin r) →L[ℝ] E` via coordinate basis vectors. -/
+private lemma opNorm_le_sum_single {r : ℕ} {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (A : EuclideanSpace ℝ (Fin r) →L[ℝ] E) :
+    ‖A‖ ≤ ∑ a : Fin r, ‖A (EuclideanSpace.single a (1 : ℝ))‖ := by
+  refine ContinuousLinearMap.opNorm_le_bound A
+    (Finset.sum_nonneg fun _ _ ↦ norm_nonneg _) fun v ↦ ?_
+  have hv_eq : v = ∑ a : Fin r, v a • EuclideanSpace.single a (1 : ℝ) := by
+    ext j
+    simp only [WithLp.ofLp_sum, Finset.sum_apply, WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul,
+      PiLp.single_apply, mul_ite, mul_one, mul_zero]
+    rw [Finset.sum_eq_single j]
+    · simp
+    · intro b _ hbj; simp [hbj.symm]
+    · intro hj; exact absurd (Finset.mem_univ j) hj
+  conv_lhs => rw [hv_eq]
+  rw [map_sum]
+  calc
+    ‖∑ a : Fin r, A (v a • EuclideanSpace.single a (1 : ℝ))‖
+        ≤ ∑ a : Fin r, ‖A (v a • EuclideanSpace.single a (1 : ℝ))‖ := norm_sum_le _ _
+    _ = ∑ a : Fin r, |v a| * ‖A (EuclideanSpace.single a (1 : ℝ))‖ := by
+          refine Finset.sum_congr rfl fun a _ ↦ ?_
+          rw [map_smul, norm_smul, Real.norm_eq_abs]
+    _ ≤ ∑ a : Fin r, ‖v‖ * ‖A (EuclideanSpace.single a (1 : ℝ))‖ := by
+          refine Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
+          rw [← Real.norm_eq_abs]
+          exact PiLp.norm_apply_le v a
+    _ = (∑ a : Fin r, ‖A (EuclideanSpace.single a (1 : ℝ))‖) * ‖v‖ := by
+          rw [← Finset.mul_sum, mul_comm]
+
+/-- Elementary exponential bound: `|u| ≤ t` implies `|exp u - 1| ≤ exp t - 1`. -/
+private lemma abs_exp_sub_one_le {u t : ℝ} (hu : |u| ≤ t) :
+    |Real.exp u - 1| ≤ Real.exp t - 1 := by
+  obtain ⟨hlo, hhi⟩ := abs_le.mp hu
+  have h1 : Real.exp u ≤ Real.exp t := Real.exp_le_exp.mpr hhi
+  have h2 : Real.exp (-t) ≤ Real.exp u := Real.exp_le_exp.mpr hlo
+  have hsq : 0 ≤ Real.exp (-t) * (Real.exp t - 1) ^ 2 :=
+    mul_nonneg (Real.exp_pos (-t)).le (sq_nonneg _)
+  have hexp : Real.exp (-t) * Real.exp t = 1 := by
+    rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
+  have hident : Real.exp t + Real.exp (-t) - 2 =
+      Real.exp (-t) * (Real.exp t - 1) ^ 2 -
+        (Real.exp t - 2) * (Real.exp (-t) * Real.exp t - 1) := by ring
+  rw [hexp, sub_self, mul_zero, sub_zero] at hident
+  exact abs_le.mpr ⟨by linarith, by linarith⟩
+
+/-- On a small closed ball `closedBall θ δ ⊆ D`, continuity of the score `s_ξ` and compact-uniform
+discrete score convergence bound `‖∇_θ log m_k^i(ξ)‖ ≤ M` uniformly in `i` and `ξ` for large `k`,
+yielding `|m_k^i(ξ) - m_k^i(θ)| ≤ m_k^i(θ) (exp(M ‖ξ - θ‖) - 1)` via the mean value theorem. -/
+private lemma exists_closedBall_mass_ratio_bound {d r : ℕ}
+    {Y : Set (EuclideanSpace ℝ (Fin d))} [CompactSpace (closure Y)]
+    {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (hp_diff : ContDiffOn ℝ 1 p D)
+    (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
+    (T : FixedSeedTargetSeq d r Y D)
+    (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
+      TendstoUniformlyOn
+        (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
+          |fderiv ℝ (T.m k) θ (EuclideanSpace.single a 1) i / T.m k θ i -
+            scoreMap p θ a (T.z k i)|))
+        (fun _ ↦ (0 : ℝ)) atTop K)
+    {θ : EuclideanSpace ℝ (Fin r)} (hθ : θ ∈ D) :
+    ∃ δ > 0, ∃ M ≥ 0, Metric.closedBall θ δ ⊆ D ∧
+      ∀ᶠ k in atTop, ∀ ξ ∈ Metric.closedBall θ δ, ∀ i : Fin (T.n k),
+        |T.m k ξ i - T.m k θ i| ≤ T.m k θ i * (Real.exp (M * ‖ξ - θ‖) - 1) := by
+  have hY_ne : (Set.univ : Set (closure Y)).Nonempty :=
+    ⟨⟨T.z 0 ⟨0, NeZero.pos _⟩, T.z_mem 0 _⟩, trivial⟩
+  obtain ⟨y₀, _, hy₀⟩ := isCompact_univ.exists_isMinOn hY_ne (p θ).continuous.continuousOn
+  set m₀ : ℝ := p θ y₀
+  have hm₀_pos : 0 < m₀ := hp_pos θ hθ y₀
+  have hp_at : ContinuousAt p θ := hp_diff.continuousOn.continuousAt (hD.mem_nhds hθ)
+  have hfd_cont : ContinuousOn (fderiv ℝ p) D :=
+    (hp_diff.continuousOn_fderivWithin hD.uniqueDiffOn le_rfl).congr
+      fun ξ hξ ↦ (fderivWithin_of_isOpen hD hξ).symm
+  have hfd_at : ContinuousAt (fderiv ℝ p) θ := hfd_cont.continuousAt (hD.mem_nhds hθ)
+  have hnhds : D ∩ (p ⁻¹' Metric.ball (p θ) (m₀ / 2)) ∩
+      (fderiv ℝ p ⁻¹' Metric.ball (fderiv ℝ p θ) 1) ∈ 𝓝 θ :=
+    Filter.inter_mem
+      (Filter.inter_mem (hD.mem_nhds hθ)
+        (hp_at.preimage_mem_nhds (Metric.ball_mem_nhds (p θ) (half_pos hm₀_pos))))
+      (hfd_at.preimage_mem_nhds (Metric.ball_mem_nhds (fderiv ℝ p θ) zero_lt_one))
+  obtain ⟨δ₀, hδ₀_pos, hball₀⟩ := Metric.mem_nhds_iff.mp hnhds
+  let δ : ℝ := δ₀ / 2
+  have hδ_pos : 0 < δ := half_pos hδ₀_pos
+  let B : Set (EuclideanSpace ℝ (Fin r)) := Metric.closedBall θ δ
+  have hB_ball : B ⊆ Metric.ball θ δ₀ := Metric.closedBall_subset_ball (half_lt_self hδ₀_pos)
+  have hB_sub : B ⊆ D := fun ξ hξ ↦ (hball₀ (hB_ball hξ)).1.1
+  have hB_comp : IsCompact B := isCompact_closedBall θ δ
+  have hB_conv : Convex ℝ B := convex_closedBall θ δ
+  have hθ_B : θ ∈ B := Metric.mem_closedBall_self hδ_pos.le
+  set C_score : ℝ := (‖fderiv ℝ p θ‖ + 1) / (m₀ / 2)
+  have hC_score_nn : 0 ≤ C_score := by positivity
+  have hscore_bdd : ∀ ξ ∈ B, ∀ a : Fin r, ∀ y : closure Y,
+      |scoreMap p ξ a y.1| ≤ C_score := by
+    intro ξ hξ a y
+    have hξ_mem := hball₀ (hB_ball hξ)
+    have hp_near : ‖p ξ - p θ‖ < m₀ / 2 := by
+      simpa [Metric.mem_ball, dist_eq_norm] using hξ_mem.1.2
+    have hfd_near : ‖fderiv ℝ p ξ - fderiv ℝ p θ‖ < 1 := by
+      simpa [Metric.mem_ball, dist_eq_norm] using hξ_mem.2
+    have hpy_ge : m₀ / 2 ≤ p ξ y := by
+      have hdiff : |p ξ y - p θ y| ≤ ‖p ξ - p θ‖ := by
+        have : p ξ y - p θ y = (p ξ - p θ) y := rfl
+        rw [this, ← Real.norm_eq_abs]
+        exact ContinuousMap.norm_coe_le_norm (p ξ - p θ) y
+      have hpy₀ : m₀ ≤ p θ y := hy₀ (Set.mem_univ y)
+      linarith [(abs_le.mp hdiff).1]
+    have hnum : |(fderiv ℝ p ξ (EuclideanSpace.single a (1 : ℝ))) y| ≤ ‖fderiv ℝ p θ‖ + 1 := by
+      have hfd_le : ‖fderiv ℝ p ξ‖ ≤ ‖fderiv ℝ p θ‖ + 1 := by
+        have htri := norm_sub_norm_le (fderiv ℝ p ξ) (fderiv ℝ p θ)
+        linarith
+      calc
+        |(fderiv ℝ p ξ (EuclideanSpace.single a (1 : ℝ))) y|
+            = ‖(fderiv ℝ p ξ (EuclideanSpace.single a (1 : ℝ))) y‖ := (Real.norm_eq_abs _).symm
+        _ ≤ ‖fderiv ℝ p ξ (EuclideanSpace.single a (1 : ℝ))‖ :=
+              ContinuousMap.norm_coe_le_norm _ y
+        _ ≤ ‖fderiv ℝ p ξ‖ * ‖EuclideanSpace.single a (1 : ℝ)‖ :=
+              ContinuousLinearMap.le_opNorm _ _
+        _ = ‖fderiv ℝ p ξ‖ := by
+              have hsingle : ‖(EuclideanSpace.single a (1 : ℝ) : EuclideanSpace ℝ (Fin r))‖ = 1 :=
+                by simp [EuclideanSpace.single, PiLp.norm_single]
+              rw [hsingle, mul_one]
+        _ ≤ ‖fderiv ℝ p θ‖ + 1 := hfd_le
+    simp only [scoreMap, y.2, ↓reduceDIte]
+    rw [abs_div, abs_of_pos (hp_pos ξ (hB_sub hξ) y)]
+    exact div_le_div₀ (by positivity) hnum (half_pos hm₀_pos) hpy_ge
+  set M : ℝ := (r : ℝ) * (C_score + 1)
+  have hM_nn : 0 ≤ M := by positivity
+  have hscore_ev_all : ∀ᶠ k in atTop, ∀ a : Fin r, ∀ ξ ∈ B, ∀ i : Fin (T.n k),
+      |fderiv ℝ (T.m k) ξ (EuclideanSpace.single a 1) i / T.m k ξ i -
+        scoreMap p ξ a (T.z k i)| < 1 := by
+    rw [Filter.eventually_all]
+    intro a
+    have hunif := Metric.tendstoUniformlyOn_iff.mp (hScore_unif B hB_comp hB_sub a) 1 zero_lt_one
+    refine hunif.mono fun k hk ξ hξ i ↦ ?_
+    have h1 := hk ξ hξ
+    have hnn : 0 ≤ Finset.univ.sup' Finset.univ_nonempty (fun l : Fin (T.n k) ↦
+        |fderiv ℝ (T.m k) ξ (EuclideanSpace.single a 1) l / T.m k ξ l -
+          scoreMap p ξ a (T.z k l)|) := by
+      obtain ⟨i₀, hi₀⟩ :=
+        (Finset.univ_nonempty : (Finset.univ : Finset (Fin (T.n k))).Nonempty)
+      exact (abs_nonneg _).trans
+        (Finset.le_sup' (fun l ↦ |fderiv ℝ (T.m k) ξ (EuclideanSpace.single a 1) l /
+          T.m k ξ l - scoreMap p ξ a (T.z k l)|) hi₀)
+    rw [Real.dist_eq, zero_sub, abs_neg, abs_of_nonneg hnn] at h1
+    exact lt_of_le_of_lt
+      (Finset.le_sup' (fun l ↦ |fderiv ℝ (T.m k) ξ (EuclideanSpace.single a 1) l /
+        T.m k ξ l - scoreMap p ξ a (T.z k l)|) (Finset.mem_univ i)) h1
+  refine ⟨δ, hδ_pos, M, hM_nn, hB_sub, hscore_ev_all.mono fun k hk ξ hξ i ↦ ?_⟩
+  let f : EuclideanSpace ℝ (Fin r) → ℝ := fun x ↦ Real.log (T.m k x i)
+  let L : EuclideanSpace ℝ (Fin r) → EuclideanSpace ℝ (Fin r) →L[ℝ] ℝ := fun x ↦
+    (T.m k x i)⁻¹ • ((ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin (T.n k) ↦ ℝ) i).comp
+      (fderiv ℝ (T.m k) x))
+  have hf_fd : ∀ x ∈ B, HasFDerivWithinAt f (L x) B x := fun x hx ↦ by
+    have hxD : x ∈ D := hB_sub hx
+    have hm_at : DifferentiableAt ℝ (T.m k) x :=
+      ((T.m_contDiff k).differentiableOn one_ne_zero x hxD).differentiableAt (hD.mem_nhds hxD)
+    have hm_i_fd : HasFDerivAt (fun x' ↦ T.m k x' i)
+        ((ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin (T.n k) ↦ ℝ) i).comp
+          (fderiv ℝ (T.m k) x)) x :=
+      (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin (T.n k) ↦ ℝ) i).hasFDerivAt.comp x
+        hm_at.hasFDerivAt
+    exact (hm_i_fd.log (T.m_pos k x hxD i).ne').hasFDerivWithinAt
+  have hL_bdd : ∀ x ∈ B, ‖L x‖ ≤ M := fun x hx ↦ by
+    refine (opNorm_le_sum_single (L x)).trans ?_
+    calc
+      ∑ a : Fin r, ‖L x (EuclideanSpace.single a (1 : ℝ))‖
+          ≤ ∑ _a : Fin r, (C_score + 1) := by
+            refine Finset.sum_le_sum fun a _ ↦ ?_
+            have hval : ‖L x (EuclideanSpace.single a (1 : ℝ))‖ =
+                |fderiv ℝ (T.m k) x (EuclideanSpace.single a 1) i / T.m k x i| := by
+              simp only [L, smul_apply, ContinuousLinearMap.comp_apply,
+                ContinuousLinearMap.proj_apply, smul_eq_mul, Real.norm_eq_abs, inv_mul_eq_div]
+            rw [hval]
+            have h1 := hk a x hx i
+            have h2 := hscore_bdd x hx a ⟨T.z k i, T.z_mem k i⟩
+            have htri := abs_sub_le
+              (fderiv ℝ (T.m k) x (EuclideanSpace.single a 1) i / T.m k x i)
+              (scoreMap p x a (T.z k i)) 0
+            simp only [sub_zero] at htri
+            linarith
+      _ = M := by simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, M]
+  have hmvt : |Real.log (T.m k ξ i / T.m k θ i)| ≤ M * ‖ξ - θ‖ := by
+    have h := hB_conv.norm_image_sub_le_of_norm_hasFDerivWithin_le hf_fd hL_bdd hθ_B hξ
+    have hlog : f ξ - f θ = Real.log (T.m k ξ i / T.m k θ i) :=
+      (Real.log_div (T.m_pos k ξ (hB_sub hξ) i).ne' (T.m_pos k θ hθ i).ne').symm
+    rwa [Real.norm_eq_abs, hlog] at h
+  have hexp_le : |T.m k ξ i / T.m k θ i - 1| ≤ Real.exp (M * ‖ξ - θ‖) - 1 := by
+    have h := abs_exp_sub_one_le hmvt
+    rwa [Real.exp_log (div_pos (T.m_pos k ξ (hB_sub hξ) i) (T.m_pos k θ hθ i))] at h
+  have hmθ_pos : 0 < T.m k θ i := T.m_pos k θ hθ i
+  have hmul : |T.m k ξ i - T.m k θ i| = T.m k θ i * |T.m k ξ i / T.m k θ i - 1| := by
+    calc
+      |T.m k ξ i - T.m k θ i|
+          = |T.m k θ i * (T.m k ξ i / T.m k θ i - 1)| := by
+              congr 1; field_simp [hmθ_pos.ne']
+      _ = |T.m k θ i| * |T.m k ξ i / T.m k θ i - 1| := abs_mul _ _
+      _ = T.m k θ i * |T.m k ξ i / T.m k θ i - 1| := by rw [abs_of_pos hmθ_pos]
+  rw [hmul]
+  exact mul_le_mul_of_nonneg_left hexp_le hmθ_pos.le
+
+/-- Continuous convergence of discrete target integrals `∫ η dν_{k_j, θ_j} → ∫_Y η p_θ dy`
+from pointwise narrow convergence (`H2`) at `θ ∈ D` and compact-uniform discrete score
+convergence (`eq:discrete-score-uniform`). -/
+private lemma tendsto_discreteTarget_integral_of_pointwise {d r : ℕ}
+    {Y : Set (EuclideanSpace ℝ (Fin d))} [CompactSpace (closure Y)]
+    {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (hp_diff : ContDiffOn ℝ 1 p D)
+    (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
+    (T : FixedSeedTargetSeq d r Y D)
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
+    (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
+      TendstoUniformlyOn
+        (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
+          |fderiv ℝ (T.m k) θ (EuclideanSpace.single a 1) i / T.m k θ i -
+            scoreMap p θ a (T.z k i)|))
+        (fun _ ↦ (0 : ℝ)) atTop K)
+    {k_seq : ℕ → ℕ} (hk_top : Tendsto k_seq atTop atTop)
+    {θ_seq : ℕ → EuclideanSpace ℝ (Fin r)} {θ : EuclideanSpace ℝ (Fin r)}
+    (hθ : θ ∈ D) (hθ_lim : Tendsto θ_seq atTop (𝓝 θ))
+    (η : C(closure Y, ℝ)) :
+    Tendsto
+      (fun j ↦ ∑ i : Fin (T.n (k_seq j)),
+        T.m (k_seq j) (θ_seq j) i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩)
+      atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)) := by
+  obtain ⟨δ, hδ_pos, M, hM_nn, _, hratio_ev⟩ :=
+    exists_closedBall_mass_ratio_bound hD p hp_diff hp_pos T hScore_unif hθ
+  have hθ_ball : ∀ᶠ j in atTop, θ_seq j ∈ Metric.closedBall θ δ :=
+    hθ_lim.eventually (Metric.closedBall_mem_nhds θ hδ_pos)
+  have hdiff_ev : ∀ᶠ j in atTop,
+      ‖(∑ i : Fin (T.n (k_seq j)),
+          T.m (k_seq j) (θ_seq j) i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩) -
+        (∑ i : Fin (T.n (k_seq j)),
+          T.m (k_seq j) θ i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩)‖ ≤
+        (Real.exp (M * ‖θ_seq j - θ‖) - 1) * ‖η‖ := by
+    refine ((hk_top.eventually hratio_ev).and hθ_ball).mono fun j ⟨hj_ratio, hj_ball⟩ ↦ ?_
+    rw [Real.norm_eq_abs, ← Finset.sum_sub_distrib]
+    calc
+      |∑ i : Fin (T.n (k_seq j)),
+          (T.m (k_seq j) (θ_seq j) i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩ -
+            T.m (k_seq j) θ i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩)|
+          ≤ ∑ i : Fin (T.n (k_seq j)),
+            |T.m (k_seq j) (θ_seq j) i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩ -
+              T.m (k_seq j) θ i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩| :=
+            Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ i : Fin (T.n (k_seq j)),
+            (T.m (k_seq j) θ i * (Real.exp (M * ‖θ_seq j - θ‖) - 1)) * ‖η‖ := by
+            refine Finset.sum_le_sum fun i _ ↦ ?_
+            rw [← sub_mul, abs_mul]
+            exact mul_le_mul (hj_ratio (θ_seq j) hj_ball i)
+              (by rw [← Real.norm_eq_abs]; exact ContinuousMap.norm_coe_le_norm η _)
+              (abs_nonneg _)
+              (mul_nonneg (T.m_pos (k_seq j) θ hθ i).le
+                (by linarith [Real.one_le_exp (mul_nonneg hM_nn (norm_nonneg (θ_seq j - θ)))]))
+      _ = (∑ i : Fin (T.n (k_seq j)), T.m (k_seq j) θ i) *
+            ((Real.exp (M * ‖θ_seq j - θ‖) - 1) * ‖η‖) := by
+            simp_rw [mul_assoc, ← Finset.sum_mul]
+      _ = (Real.exp (M * ‖θ_seq j - θ‖) - 1) * ‖η‖ := by
+            rw [T.m_sum (k_seq j) θ hθ, one_mul]
+  have hrhs_tend : Tendsto (fun j ↦ (Real.exp (M * ‖θ_seq j - θ‖) - 1) * ‖η‖) atTop (𝓝 0) := by
+    have hnorm : Tendsto (fun j ↦ ‖θ_seq j - θ‖) atTop (𝓝 0) := by
+      simpa only [sub_self, norm_zero] using (hθ_lim.sub (tendsto_const_nhds (x := θ))).norm
+    have hexp : Tendsto (fun j ↦ (Real.exp (M * ‖θ_seq j - θ‖) - 1) * ‖η‖) atTop
+        (𝓝 ((Real.exp (M * 0) - 1) * ‖η‖)) :=
+      (((Real.continuous_exp.tendsto (M * 0)).comp (hnorm.const_mul M)).sub
+        (tendsto_const_nhds (x := (1 : ℝ)))).mul_const ‖η‖
+    simpa only [mul_zero, Real.exp_zero, sub_self, zero_mul] using hexp
+  have hdiff_tend : Tendsto
+      (fun j ↦ (∑ i : Fin (T.n (k_seq j)),
+          T.m (k_seq j) (θ_seq j) i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩) -
+        (∑ i : Fin (T.n (k_seq j)),
+          T.m (k_seq j) θ i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩))
+      atTop (𝓝 0) :=
+    squeeze_zero_norm' hdiff_ev hrhs_tend
+  have hpt_tend : Tendsto
+      (fun j ↦ ∑ i : Fin (T.n (k_seq j)),
+        T.m (k_seq j) θ i * η ⟨T.z (k_seq j) i, T.z_mem (k_seq j) i⟩)
+      atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)) :=
+    (hTarget θ hθ η).comp hk_top
+  simpa only [sub_add_cancel, zero_add] using hdiff_tend.add hpt_tend
+
 /-- Narrow convergence `ν_{k_j, θ_j} ⇀ ν_θ` for an arbitrary fixed-seed target sequence
-satisfying compact-uniform narrow convergence (`sections/setting.tex`, `eq:discrete-target-uniform`,
-`sections/applications.tex`, Step 1). -/
-private lemma tendsto_discreteTargetMeasure_of_unif {d r : ℕ}
+satisfying pointwise narrow convergence (`H2`) at every `θ ∈ D` and compact-uniform score
+convergence (`eq:discrete-score-uniform`, `sections/applications.tex`, Step 1). -/
+private lemma tendsto_discreteTargetMeasure_of_pointwise {d r : ℕ}
     {Y : Set (EuclideanSpace ℝ (Fin d))} [CompactSpace (closure Y)]
     (hY_meas : MeasurableSet Y)
     {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
@@ -758,10 +1045,16 @@ private lemma tendsto_discreteTargetMeasure_of_unif {d r : ℕ}
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
     (T : FixedSeedTargetSeq d r Y D)
-    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
+    (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
       TendstoUniformlyOn
-        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
-        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+        (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
+          |fderiv ℝ (T.m k) θ (EuclideanSpace.single a 1) i / T.m k θ i -
+            scoreMap p θ a (T.z k i)|))
+        (fun _ ↦ (0 : ℝ)) atTop K)
     {k_seq : ℕ → ℕ} (hk_top : Tendsto k_seq atTop atTop)
     {θ_seq : ℕ → EuclideanSpace ℝ (Fin r)} {θ : EuclideanSpace ℝ (Fin r)}
     (hθ : θ ∈ D) (hθ_mem : ∀ j, θ_seq j ∈ D) (hθ_lim : Tendsto θ_seq atTop (𝓝 θ)) :
@@ -787,94 +1080,19 @@ private lemma tendsto_discreteTargetMeasure_of_unif {d r : ℕ}
       (fun y ↦ (hp_pos θ hθ y).le) (hp_prob θ hθ)
   rw [ProbabilityMeasure.tendsto_iff_forall_integral_tendsto]
   intro η
-  rw [Metric.tendsto_atTop]
-  intro ε hε
-  have hcomp : IsCompact (closure Y) := isCompact_iff_compactSpace.mpr inferInstance
-  let K : Set (EuclideanSpace ℝ (Fin r)) := insert θ (Set.range θ_seq)
-  have hK_comp : IsCompact K := hθ_lim.isCompact_insert_range
-  have hK_sub : K ⊆ D := Set.insert_subset hθ (Set.range_subset_iff.mpr hθ_mem)
   let η_cl : C(closure Y, ℝ) := ⟨fun y ↦ η y.1, η.continuous.comp continuous_subtype_val⟩
-  have hunif_K := Metric.tendstoUniformlyOn_iff.mp (hTarget_unif K hK_comp hK_sub η_cl)
-    (ε / 2) (half_pos hε)
-  have hunif_ev : ∀ᶠ j in atTop,
-      |∑ i : Fin (T.n (k_seq j)), T.m (k_seq j) (θ_seq j) i * η (T.z (k_seq j) i) -
-        ∫ y, densityOn Y (p (θ_seq j) * η_cl) y ∂volume| < ε / 2 := by
-    refine (hk_top.eventually hunif_K).mono fun j hj ↦ ?_
-    have h1 := hj (θ_seq j) (Set.mem_insert_of_mem θ (Set.mem_range_self j))
-    rw [Real.dist_eq, abs_sub_comm] at h1
-    exact h1
-  have hp_cont_at : ContinuousAt p θ := hp_diff.continuousOn.continuousAt (hD.mem_nhds hθ)
-  have hp_tend : Tendsto (fun j ↦ p (θ_seq j)) atTop (𝓝 (p θ)) := hp_cont_at.tendsto.comp hθ_lim
-  let M : ℝ := (‖η‖ + 1) * (volume.real (closure Y) + 1)
-  have hM_pos : 0 < M := by positivity
-  have hp_ev : ∀ᶠ j in atTop, ‖p (θ_seq j) - p θ‖ < ε / (2 * M) := by
-    have hball := hp_tend.eventually
-      (Metric.ball_mem_nhds (p θ) (div_pos hε (mul_pos two_pos hM_pos)))
-    exact hball.mono fun j hj ↦ by simpa [Metric.mem_ball, dist_eq_norm] using hj
-  obtain ⟨J, hJ⟩ := Filter.eventually_atTop.mp (hunif_ev.and hp_ev)
-  refine ⟨J, fun j hj ↦ ?_⟩
-  obtain ⟨hpart1, hp_j⟩ := hJ j hj
-  rw [Real.dist_eq]
-  change |∫ y, η y ∂(discreteTargetMeasure (T.z (k_seq j)) (T.m (k_seq j) (θ_seq j))) -
-      ∫ y, η y ∂(targetMeasure Y (p θ))| < ε
-  rw [integral_discreteTargetMeasure _
-      (fun i ↦ (T.m_pos (k_seq j) (θ_seq j) (hθ_mem j) i).le),
-    integral_targetMeasure hY_meas (fun y ↦ (hp_pos θ hθ y).le)]
-  have hprod_eq : ∀ f : C(closure Y, ℝ),
-      (fun y ↦ densityOn Y (f * η_cl) y) = fun y ↦ densityOn Y f y * η y := by
-    intro f; ext y
+  have htend := tendsto_discreteTarget_integral_of_pointwise hD p hp_diff hp_pos T hTarget
+    hScore_unif hk_top hθ hθ_lim η_cl
+  have hprod_eq : (fun y ↦ densityOn Y (p θ * η_cl) y) = fun y ↦ densityOn Y (p θ) y * η y := by
+    ext y
     by_cases hy : y ∈ Y <;> simp [densityOn, η_cl, hy]
-  rw [hprod_eq (p (θ_seq j))] at hpart1
-  have hint_prod : ∀ f : C(closure Y, ℝ), Integrable (fun y ↦ densityOn Y f y * η y) volume := by
-    intro f
-    simpa only [mul_comm] using (integrable_densityOn hY_meas f).bdd_mul
-      η.continuous.aestronglyMeasurable (ae_of_all _ fun y ↦ η.norm_coe_le_norm y)
-  have hpart2 : |∫ y, densityOn Y (p (θ_seq j)) y * η y ∂volume -
-      ∫ y, densityOn Y (p θ) y * η y ∂volume| < ε / 2 := by
-    rw [← integral_sub (hint_prod (p (θ_seq j))) (hint_prod (p θ))]
-    have hdom : Integrable ((closure Y).indicator
-        (fun _ ↦ ‖p (θ_seq j) - p θ‖ * ‖η‖)) volume :=
-      (integrableOn_const hcomp.measure_lt_top.ne).integrable_indicator
-        isClosed_closure.measurableSet
-    calc
-      |∫ y, (densityOn Y (p (θ_seq j)) y * η y - densityOn Y (p θ) y * η y) ∂volume|
-          ≤ ∫ y, |densityOn Y (p (θ_seq j)) y * η y - densityOn Y (p θ) y * η y| ∂volume :=
-            abs_integral_le_integral_abs
-      _ ≤ ∫ y, (closure Y).indicator (fun _ ↦ ‖p (θ_seq j) - p θ‖ * ‖η‖) y ∂volume := by
-            refine integral_mono ((hint_prod (p (θ_seq j))).sub (hint_prod (p θ))).abs hdom
-              fun y ↦ ?_
-            by_cases hy : y ∈ Y
-            · rw [Set.indicator_of_mem (subset_closure hy), ← sub_mul, abs_mul]
-              have hd : |densityOn Y (p (θ_seq j)) y - densityOn Y (p θ) y| ≤
-                  ‖p (θ_seq j) - p θ‖ := by
-                simp only [densityOn, hy, ↓reduceDIte]
-                have hsub : p (θ_seq j) ⟨y, subset_closure hy⟩ - p θ ⟨y, subset_closure hy⟩ =
-                    (p (θ_seq j) - p θ) ⟨y, subset_closure hy⟩ := rfl
-                rw [hsub, ← Real.norm_eq_abs]
-                exact ContinuousMap.norm_coe_le_norm (p (θ_seq j) - p θ) _
-              exact mul_le_mul hd (by simpa [Real.norm_eq_abs] using η.norm_coe_le_norm y)
-                (abs_nonneg _) (norm_nonneg _)
-            · simp only [densityOn, hy, ↓reduceDIte, zero_mul, sub_self, abs_zero]
-              exact Set.indicator_nonneg (fun _ _ ↦ mul_nonneg (norm_nonneg _) (norm_nonneg _)) y
-      _ = volume.real (closure Y) * (‖p (θ_seq j) - p θ‖ * ‖η‖) := by
-            rw [integral_indicator isClosed_closure.measurableSet, setIntegral_const, smul_eq_mul]
-      _ < ε / 2 := by
-            have hprod_le : volume.real (closure Y) * ‖η‖ ≤ M := by
-              dsimp [M]; nlinarith [ENNReal.toReal_nonneg (a := volume (closure Y)), norm_nonneg η]
-            have h1 : volume.real (closure Y) * (‖p (θ_seq j) - p θ‖ * ‖η‖) =
-                ‖p (θ_seq j) - p θ‖ * (volume.real (closure Y) * ‖η‖) := by ring
-            rw [h1]
-            calc
-              ‖p (θ_seq j) - p θ‖ * (volume.real (closure Y) * ‖η‖)
-                  ≤ ‖p (θ_seq j) - p θ‖ * M :=
-                    mul_le_mul_of_nonneg_left hprod_le (norm_nonneg _)
-              _ < (ε / (2 * M)) * M := mul_lt_mul_of_pos_right hp_j hM_pos
-              _ = ε / 2 := by field_simp [hM_pos.ne']
-  have htri := abs_sub_le
-    (∑ i : Fin (T.n (k_seq j)), T.m (k_seq j) (θ_seq j) i * η (T.z (k_seq j) i))
-    (∫ y, densityOn Y (p (θ_seq j)) y * η y ∂volume)
-    (∫ y, densityOn Y (p θ) y * η y ∂volume)
-  linarith
+  have hlim_eq : ∫ y, densityOn Y (p θ * η_cl) y ∂volume =
+      ∫ y, η y ∂(targetMeasure Y (p θ)) := by
+    rw [hprod_eq, integral_targetMeasure hY_meas (fun y ↦ (hp_pos θ hθ y).le)]
+  rw [hlim_eq] at htend
+  refine htend.congr fun j ↦ ?_
+  exact (integral_discreteTargetMeasure _
+    (fun i ↦ (T.m_pos (k_seq j) (θ_seq j) (hθ_mem j) i).le) η).symm
 
 /-- Uniform convergence on `S.Ω` of mean-zero discrete Brenier potentials to `φ θ` along any
 `k_j → ∞` and `θ_j → θ` in `D` (`sections/applications.tex:62`). -/
@@ -888,10 +1106,16 @@ private lemma tendstoUniformlyOn_meanZeroDiscretePotential {d r : ℕ}
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
     (T : FixedSeedTargetSeq d r Y D)
-    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
+    (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
       TendstoUniformlyOn
-        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
-        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+        (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
+          |fderiv ℝ (T.m k) θ (EuclideanSpace.single a 1) i / T.m k θ i -
+            scoreMap p θ a (T.z k i)|))
+        (fun _ ↦ (0 : ℝ)) atTop K)
     (w : ∀ k, EuclideanSpace ℝ (Fin r) → Fin (T.n k) → ℝ)
     (hw : ∀ k, ∀ θ ∈ D, cellMassMap src (T.z k) (w k θ) = T.m k θ)
     (φ : EuclideanSpace ℝ (Fin r) → EuclideanSpace ℝ (Fin d) → ℝ)
@@ -914,8 +1138,8 @@ private lemma tendstoUniformlyOn_meanZeroDiscretePotential {d r : ℕ}
     isProbabilityMeasure_targetMeasure hY_meas
       (fun y ↦ (hp_pos θ hθ y).le) (hp_prob θ hθ)
   have hnarrow :=
-    tendsto_discreteTargetMeasure_of_unif hY_meas hD p hp_diff hp_pos hp_prob T hTarget_unif
-      hk_top hθ hθ_mem hθ_lim
+    tendsto_discreteTargetMeasure_of_pointwise hY_meas hD p hp_diff hp_pos hp_prob T hTarget
+      hScore_unif hk_top hθ hθ_mem hθ_lim
   obtain ⟨x₀, hx₀⟩ := src.nonempty_interior_Ω
   have hex_brenier : ∀ j, ∃ φd : EuclideanSpace ℝ (Fin d) → ℝ,
       IsBrenierPotential src (closure Y)
@@ -1642,10 +1866,10 @@ private lemma tendsto_discreteDatum_Lp {d r : ℕ}
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
     (T : FixedSeedTargetSeq d r Y D)
-    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
-      TendstoUniformlyOn
-        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
-        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
     (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
       TendstoUniformlyOn
         (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
@@ -1688,7 +1912,7 @@ private lemma tendsto_discreteDatum_Lp {d r : ℕ}
     meanZeroPotential src.μ (rawDiscretePotential (T.z (k_seq j)) (w (k_seq j) (θ_seq j)))
   have hunif_φ : TendstoUniformlyOn φd_mz (φ θ) atTop src.Ω :=
     tendstoUniformlyOn_meanZeroDiscretePotential src hY_meas hD p hp_diff hp_pos hp_prob T
-      hTarget_unif w hw φ hφ hφ_mean hk_top hθ hθ_mem hθ_lim
+      hTarget hScore_unif w hw φ hφ hφ_mean hk_top hθ hθ_mem hθ_lim
   have hconv_φd : ∀ j, ConvexOn ℝ src.Ω (φd_mz j) := fun j ↦ by
     have hraw_conv : ConvexOn ℝ Set.univ
         (rawDiscretePotential (T.z (k_seq j)) (w (k_seq j) (θ_seq j))) := by
@@ -2280,34 +2504,37 @@ private lemma continuousOn_and_tendstoUniformlyOn_of_continuous_convergence {r :
   have hle : ε ≤ 0 := ge_of_tendsto hdist_lim (Eventually.of_forall fun j ↦ hdist_ge (φ_idx j))
   linarith
 
-/-- Operator norm bound on `EuclideanSpace ℝ (Fin r) →L[ℝ] E` via coordinate basis vectors. -/
-private lemma opNorm_le_sum_single {r : ℕ} {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (A : EuclideanSpace ℝ (Fin r) →L[ℝ] E) :
-    ‖A‖ ≤ ∑ a : Fin r, ‖A (EuclideanSpace.single a (1 : ℝ))‖ := by
-  refine ContinuousLinearMap.opNorm_le_bound A
-    (Finset.sum_nonneg fun _ _ ↦ norm_nonneg _) fun v ↦ ?_
-  have hv_eq : v = ∑ a : Fin r, v a • EuclideanSpace.single a (1 : ℝ) := by
-    ext j
-    simp only [WithLp.ofLp_sum, Finset.sum_apply, WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul,
-      PiLp.single_apply, mul_ite, mul_one, mul_zero]
-    rw [Finset.sum_eq_single j]
-    · simp
-    · intro b _ hbj; simp [hbj.symm]
-    · intro hj; exact absurd (Finset.mem_univ j) hj
-  conv_lhs => rw [hv_eq]
-  rw [map_sum]
-  calc
-    ‖∑ a : Fin r, A (v a • EuclideanSpace.single a (1 : ℝ))‖
-        ≤ ∑ a : Fin r, ‖A (v a • EuclideanSpace.single a (1 : ℝ))‖ := norm_sum_le _ _
-    _ = ∑ a : Fin r, |v a| * ‖A (EuclideanSpace.single a (1 : ℝ))‖ := by
-          refine Finset.sum_congr rfl fun a _ ↦ ?_
-          rw [map_smul, norm_smul, Real.norm_eq_abs]
-    _ ≤ ∑ a : Fin r, ‖v‖ * ‖A (EuclideanSpace.single a (1 : ℝ))‖ := by
-          refine Finset.sum_le_sum fun a _ ↦ mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
-          rw [← Real.norm_eq_abs]
-          exact PiLp.norm_apply_le v a
-    _ = (∑ a : Fin r, ‖A (EuclideanSpace.single a (1 : ℝ))‖) * ‖v‖ := by
-          rw [← Finset.mul_sum, mul_comm]
+/-- Pointwise narrow convergence (`H2`) at every `θ ∈ D` together with compact-uniform discrete
+score convergence (`eq:discrete-score-uniform`) automatically upgrades to compact-uniform narrow
+convergence on every compact `K ⊆ D`. -/
+theorem tendstoUniformlyOn_discreteTarget_of_pointwise {d r : ℕ}
+    {Y : Set (EuclideanSpace ℝ (Fin d))} [CompactSpace (closure Y)]
+    {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (hp_diff : ContDiffOn ℝ 1 p D)
+    (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
+    (T : FixedSeedTargetSeq d r Y D)
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
+    (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
+      TendstoUniformlyOn
+        (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
+          |fderiv ℝ (T.m k) θ (EuclideanSpace.single a 1) i / T.m k θ i -
+            scoreMap p θ a (T.z k i)|))
+        (fun _ ↦ (0 : ℝ)) atTop K)
+    (K : Set (EuclideanSpace ℝ (Fin r))) (hK : IsCompact K) (hKD : K ⊆ D)
+    (η : C(closure Y, ℝ)) :
+    TendstoUniformlyOn
+      (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+      (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K :=
+  (continuousOn_and_tendstoUniformlyOn_of_continuous_convergence hD
+    (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+    (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume)
+    (fun _ hθ _ hk_top _ _ hθ_lim ↦
+      tendsto_discreteTarget_integral_of_pointwise hD p hp_diff hp_pos T hTarget hScore_unif
+        hk_top hθ hθ_lim η)).2 K hK hKD
 
 /-- Conservation of total discrete mass `∑_i m_{k,i}(θ) = 1` differentiates to
 `∑_i ∂_{θ_a} m_{k,i}(θ) = 0`. -/
@@ -2339,9 +2566,8 @@ private lemma mass_fderiv_sum_eq_zero {d r : ℕ}
 
 /-- **Main Theorem 2 (`thm:derivatives`, `sections/setting.tex`, `sections/applications.tex`):**
 Differentiability and locally uniform convergence of transport potentials and averaged observations
-for an arbitrary sequence of fixed-seed discrete targets satisfying compact-uniform narrow
-convergence (`eq:discrete-target-uniform`) and compact-uniform score convergence
-(`eq:discrete-score-uniform`).
+for an arbitrary sequence of fixed-seed discrete targets satisfying pointwise narrow convergence
+(`H2`) at every `θ ∈ D` and compact-uniform score convergence (`eq:discrete-score-uniform`).
 
 Parameterized by:
 - the discrete Poincaré kernel condition `hker` (`lem:poincare`, Phase 2), and
@@ -2359,10 +2585,10 @@ theorem thm_derivatives {d r : ℕ} [NeZero d]
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
     (T : FixedSeedTargetSeq d r Y D)
-    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
-      TendstoUniformlyOn
-        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
-        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
     (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
       TendstoUniformlyOn
         (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
@@ -2529,7 +2755,7 @@ theorem thm_derivatives {d r : ℕ} [NeZero d]
         Tendsto (fun j ↦ φdLp (k_seq j) (θ_seq j)) atTop (𝓝 (φLp θ)) := by
     intro θ hθ k_seq hk_top θ_seq hθ_mem hθ_lim
     have hunif := tendstoUniformlyOn_meanZeroDiscretePotential src hY_meas hD p hp_diff hp_pos
-      hp_prob T hTarget_unif w hw φ hφ hφ_mean hk_top hθ hθ_mem hθ_lim
+      hp_prob T hTarget hScore_unif w hw φ hφ hφ_mean hk_top hθ hθ_mem hθ_lim
     have hcont_seq : ∀ j, ContinuousOn
         (meanZeroPotential src.μ (rawDiscretePotential (T.z (k_seq j)) (w (k_seq j) (θ_seq j))))
         src.Ω :=
@@ -2572,10 +2798,10 @@ theorem thm_derivatives {d r : ℕ} [NeZero d]
         ∑ l, T.m (k_seq j) (θ_seq j) l *
           fderiv ℝ (w₀ (k_seq j)) (θ_seq j) (EuclideanSpace.single a 1) l
     have hnarrow :=
-      tendsto_discreteTargetMeasure_of_unif hY_meas hD p hp_diff hp_pos hp_prob T hTarget_unif
-        hk_top hθ hθ_mem hθ_lim
+      tendsto_discreteTargetMeasure_of_pointwise hY_meas hD p hp_diff hp_pos hp_prob T hTarget
+        hScore_unif hk_top hθ hθ_mem hθ_lim
     have hdatum :=
-      tendsto_discreteDatum_Lp src hY_meas hD p hp_diff hp_pos hp_prob T hTarget_unif hScore_unif
+      tendsto_discreteDatum_Lp src hY_meas hD p hp_diff hp_pos hp_prob T hTarget hScore_unif
         w₀ (fun k θ' hθ' ↦ (hw₀_uniq k θ' hθ').1.1) φ hφ hφ_mean hk_top hθ hθ_mem hθ_lim a
     obtain ⟨u, hu_sol, hu_uniq, hu_conv⟩ := hMain θ hθ
       (fun j ↦ T.n (k_seq j))
@@ -2892,10 +3118,10 @@ theorem thm_derivatives_gaussian_inference {d r q : ℕ} [NeZero d]
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
     (T : FixedSeedTargetSeq d r Y D)
-    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
-      TendstoUniformlyOn
-        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
-        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
     (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
       TendstoUniformlyOn
         (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
@@ -3014,7 +3240,7 @@ theorem thm_derivatives_gaussian_inference {d r q : ℕ} [NeZero d]
             (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
             (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
         atTop (𝓝 0)) := by
-  have h := (thm_derivatives src Y hY_meas hD p hp_diff hp_pos hp_prob T hTarget_unif hScore_unif
+  have h := (thm_derivatives src Y hY_meas hD p hp_diff hp_pos hp_prob T hTarget hScore_unif
     w hw φ hφ hφ_mean Q hDense hker hMain).2 hρ g hg hg_bdry
   exact LaguerreLaplacian.gaussian_inference hD h.1 h.2.1 h.2.2 y hΓ
 
@@ -3151,6 +3377,24 @@ theorem ofPartition_target_unif {d r : ℕ}
       _ = ε / 2 := by
             rw [← Finset.mul_sum, partitionMass_sum_eq_one P p (hp_prob θ hθD) k, mul_one]
   linarith
+
+/-- **Remark 4.4(a), pointwise narrow convergence (`H2`):** Shrinking target partitions satisfy
+pointwise narrow convergence at every `θ ∈ D`. -/
+theorem ofPartition_target {d r : ℕ}
+    {Y : Set (EuclideanSpace ℝ (Fin d))} [CompactSpace (closure Y)]
+    {D : Set (EuclideanSpace ℝ (Fin r))}
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (hp_diff : ContDiffOn ℝ 1 p D)
+    (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
+    (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
+    (P : TargetPartitionSeq d Y)
+    (θ : EuclideanSpace ℝ (Fin r)) (hθ : θ ∈ D) (η : C(closure Y, ℝ)) :
+    let T := FixedSeedTargetSeq.ofPartition p hp_diff hp_pos hp_prob P
+    Tendsto
+      (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+      atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)) :=
+  (ofPartition_target_unif p hp_diff hp_pos hp_prob P {θ} isCompact_singleton
+    (Set.singleton_subset_iff.mpr hθ) η).tendsto_at (Set.mem_singleton θ)
 
 /-- **Remark 4.4(a), score convergence (`eq:discrete-score-uniform`):** Shrinking target
 partitions satisfy compact-uniform score convergence on every `K ⊆ D`. -/
@@ -3538,6 +3782,42 @@ private lemma fderiv_quadratureMass_div_sub_score {d r : ℕ}
       (fderiv ℝ p θ (EuclideanSpace.single a 1)) ⟨Qseq.z k i, Qseq.z_mem k i⟩ * hmZ
   field_simp [hm_i_pos.ne', hp_i_pos.ne', hZ_pos.ne']
   linarith [hstep]
+
+/-- **Remark 4.4(b), pointwise narrow convergence (`H2`):** Positive quadrature weights satisfy
+pointwise narrow convergence at every `θ ∈ D` directly from `Qseq.narrow_tendsto`. -/
+theorem ofQuadrature_target {d r : ℕ}
+    {Y : Set (EuclideanSpace ℝ (Fin d))} [CompactSpace (closure Y)]
+    {D : Set (EuclideanSpace ℝ (Fin r))}
+    (p : EuclideanSpace ℝ (Fin r) → C(closure Y, ℝ))
+    (hp_diff : ContDiffOn ℝ 1 p D)
+    (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
+    (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
+    (Qseq : QuadratureSeq d Y)
+    (θ : EuclideanSpace ℝ (Fin r)) (hθ : θ ∈ D) (η : C(closure Y, ℝ)) :
+    let T := FixedSeedTargetSeq.ofQuadrature p hp_diff hp_pos Qseq
+    Tendsto
+      (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+      atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)) := by
+  intro T
+  have hnum : Tendsto
+      (fun k ↦ ∑ i : Fin (Qseq.n k),
+        Qseq.a k i * (p θ * η) ⟨Qseq.z k i, Qseq.z_mem k i⟩)
+      atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)) :=
+    Qseq.narrow_tendsto (p θ * η)
+  have hden : Tendsto (fun k ↦ quadratureDenom Qseq p k θ) atTop (𝓝 (1 : ℝ)) := by
+    rw [← hp_prob θ hθ]
+    exact Qseq.narrow_tendsto (p θ)
+  have hdiv := hnum.div hden one_ne_zero
+  rw [div_one] at hdiv
+  refine hdiv.congr fun k ↦ ?_
+  change (∑ i : Fin (Qseq.n k),
+      Qseq.a k i * (p θ ⟨Qseq.z k i, Qseq.z_mem k i⟩ * η ⟨Qseq.z k i, Qseq.z_mem k i⟩)) /
+      quadratureDenom Qseq p k θ =
+    ∑ i : Fin (Qseq.n k), quadratureMass Qseq p k θ i * η ⟨Qseq.z k i, Qseq.z_mem k i⟩
+  rw [Finset.sum_div]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  unfold quadratureMass quadratureDenom
+  ring
 
 /-- **Remark 4.4(b), narrow convergence (`eq:discrete-target-uniform`):** Positive quadrature
 weights satisfy compact-uniform narrow convergence on every `K ⊆ D`. -/

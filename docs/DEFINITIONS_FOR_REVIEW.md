@@ -250,7 +250,7 @@ All three textbook theorems below were completely proved internally using pure M
 - `LaguerreLaplacian/External/Phase3External.lean` (3 incremental textbook axioms: `ext_semiDiscrete_kantorovich_hasFDerivAt` `L55`, `ext_semiDiscrete_cellMass_contDiff` `L68`, `ext_gauss_green_ibp_lipschitz` `L85`)
 - `LaguerreLaplacian/Derivatives/DiscreteDerivative.lean` (`lem_review_discrete_derivative` `L1206`)
 - `LaguerreLaplacian/Derivatives/Observations.lean` (`lem_review_observations` `L159`)
-- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`thm_derivatives` `L2352`, `thm_derivatives_gaussian_inference` `L2885`, `ofPartition_*` `L3049,3157`, `ofQuadrature_*` `L3544,3591`)
+- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`tendstoUniformlyOn_discreteTarget_of_pointwise` `L2510`, `thm_derivatives` `L2578`, `thm_derivatives_gaussian_inference` `L3111`, `ofPartition_*` `L3275,3383,3401`, `ofQuadrature_*` `L3788,3824,3871`)
 
 ### 7a. Key Definitions (`Derivatives/Defs.lean`)
 
@@ -267,13 +267,15 @@ All three textbook theorems below were completely proved internally using pure M
 |---|---|---|---|
 | `lem_review_discrete_derivative` | `Derivatives/DiscreteDerivative.lean:1206` | Lemma 4.1 (`lem:review-discrete-derivative`) | Standard + `EXT-OT-1b` (`ext_semiDiscrete_balanced_exists`, `ext_semiDiscrete_kantorovich_hasFDerivAt`), `EXT-OT-4` (`ext_semiDiscrete_cellMass_contDiff`) |
 | `lem_review_observations` | `Derivatives/Observations.lean:159` | Lemma 4.2 (`lem:review-observations`) | Standard + `EXT-PDE-1b` (`ext_gauss_green_ibp_lipschitz`) |
-| `thm_derivatives` | `Derivatives/TransportDerivatives.lean:2352` | Main Theorem 2 (`thm:derivatives`) | Standard + `EXT-OT-1b`, `EXT-OT-3`, `EXT-OT-4`, `EXT-PDE-1b` (`EXT-OT-2` and `EXT-CVX-1` unused) |
-| `thm_derivatives_gaussian_inference` | `Derivatives/TransportDerivatives.lean:2885` | End-to-end `thm:derivatives` + `cor:gaussian-inference` | Same as `thm_derivatives` (unconditionally discharged in `Transport/MainTheorem.lean:914`) |
-| `ofPartition_target_unif`, `ofPartition_score_unif`, `ofQuadrature_target_unif`, `ofQuadrature_score_unif` | `Derivatives/TransportDerivatives.lean:3049,3157,3544,3591` | Remark 4.4 (a)--(b) (`rmk:review-quadrature`) | **Standard only** (zero custom axioms) |
+| `tendstoUniformlyOn_discreteTarget_of_pointwise` | `Derivatives/TransportDerivatives.lean:2510` | Pointwise `(H2)` + compact-uniform score convergence $\implies$ compact-uniform narrow convergence | **Standard only** (zero custom axioms) |
+| `thm_derivatives` | `Derivatives/TransportDerivatives.lean:2578` | Main Theorem 2 (`thm:derivatives`, under pointwise `(H2)` + compact-uniform score convergence) | Standard + `EXT-OT-1b`, `EXT-OT-3`, `EXT-OT-4`, `EXT-PDE-1b` (`EXT-OT-2` and `EXT-CVX-1` unused) |
+| `thm_derivatives_gaussian_inference` | `Derivatives/TransportDerivatives.lean:3111` | End-to-end `thm:derivatives` + `cor:gaussian-inference` | Same as `thm_derivatives` (unconditionally discharged in `Transport/MainTheorem.lean:914`) |
+| `ofPartition_target`, `ofPartition_target_unif`, `ofPartition_score_unif`, `ofQuadrature_target`, `ofQuadrature_target_unif`, `ofQuadrature_score_unif` | `Derivatives/TransportDerivatives.lean:3275,3383,3401,3788,3824,3871` | Remark 4.4 (a)--(b) (`rmk:review-quadrature`) | **Standard only** (zero custom axioms) |
 
 ### 7c. Formalization Conventions ([ERRATA-AND-DEVIATIONS.md](ERRATA-AND-DEVIATIONS.md))
 - Compositional interfaces (`hker` from `lem_poincare`, `hMain` from `thm_main` (i)) + unbundled `*OfSeeds` bridges.
 - `[CompactSpace (closure Y)]` for `C(closure Y, ℝ)` norm + `FixedSeedTargetSeq` (with `TargetPartitionSeq` and `QuadratureSeq` specializations) indexed by `k : ℕ`.
+- Pointwise narrow convergence `(H2)` at every `θ ∈ D` suffices alongside compact-uniform score convergence (upgrading automatically to continuous and compact-uniform narrow convergence via the mean-value mass-ratio bound in `tendstoUniformlyOn_discreteTarget_of_pointwise`).
 - Explicit `φLp` witness avoiding `dite` fallbacks.
 - Choice-free arbitrary balanced weights `w k θ` in `thm_derivatives` (shift-invariance eliminates zero-sum/`C¹` hypotheses on `w`).
 

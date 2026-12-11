@@ -743,8 +743,8 @@ open scoped Classical in
 /-- **Unconditional Main Theorem 2 (`thm:derivatives`, `sections/setting.tex`):**
 Direct end-to-end composition of Phase 2 (`lem_poincare`, `thm_main`) into Phase 3's
 `Derivatives.thm_derivatives`, discharging both `hker` and `hMain` from `(H1)` and `(R)`
-for an arbitrary sequence of fixed-seed discrete targets satisfying compact-uniform narrow
-and score convergence (`eq:discrete-target-uniform`--`eq:discrete-score-uniform`). -/
+for an arbitrary sequence of fixed-seed discrete targets satisfying pointwise narrow convergence
+(`H2`) at every `θ ∈ D` and compact-uniform score convergence (`eq:discrete-score-uniform`). -/
 theorem thm_derivatives_unconditional {d r : ℕ} [NeZero d]
     (src : SourceData d)
     (Y : Set (EuclideanSpace ℝ (Fin d))) [CompactSpace (closure Y)]
@@ -755,10 +755,10 @@ theorem thm_derivatives_unconditional {d r : ℕ} [NeZero d]
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
     (T : FixedSeedTargetSeq d r Y D)
-    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
-      TendstoUniformlyOn
-        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
-        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
     (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
       TendstoUniformlyOn
         (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
@@ -837,7 +837,7 @@ theorem thm_derivatives_unconditional {d r : ℕ} [NeZero d]
         nonneg := fun _ => le_rfl }
   have hDense : ∀ θ ∈ D, Dense ((Q θ).domain : Set (Lp ℝ 2 src.μ)) := fun θ hθ => by
     dsimp only [Q]; simp only [hθ, ↓reduceDIte]; exact dense_sobolevH1 src
-  refine thm_derivatives src Y hY_meas hD p hp_diff hp_pos hp_prob T hTarget_unif hScore_unif
+  refine thm_derivatives src Y hY_meas hD p hp_diff hp_pos hp_prob T hTarget hScore_unif
     w hw φ hφ hφ_mean Q hDense ?_ ?_
   · intro k w' hm_pos u hLu
     have : NeZero (T.n k) := T.neZero_n k
@@ -909,8 +909,8 @@ theorem thm_derivatives_unconditional {d r : ℕ} [NeZero d]
 
 /-- **Unconditional Corollary 4.5 (`cor:gaussian-inference`):**
 End-to-end Phase 2 → Phase 3 → Phase 1 Bayesian Gaussian inference directly from `(H1)` and `(R)`
-for an arbitrary fixed-seed target sequence satisfying `eq:discrete-target-uniform`--
-`eq:discrete-score-uniform`. -/
+for an arbitrary fixed-seed target sequence satisfying pointwise narrow convergence (`H2`) at
+every `θ ∈ D` and compact-uniform score convergence (`eq:discrete-score-uniform`). -/
 theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d]
     (src : SourceData d)
     (Y : Set (EuclideanSpace ℝ (Fin d))) [CompactSpace (closure Y)]
@@ -921,10 +921,10 @@ theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d
     (hp_pos : ∀ θ ∈ D, ∀ y : closure Y, 0 < p θ y)
     (hp_prob : ∀ θ ∈ D, ∫ y, densityOn Y (p θ) y ∂volume = 1)
     (T : FixedSeedTargetSeq d r Y D)
-    (hTarget_unif : ∀ K, IsCompact K → K ⊆ D → ∀ η : C(closure Y, ℝ),
-      TendstoUniformlyOn
-        (fun k θ ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
-        (fun θ ↦ ∫ y, densityOn Y (p θ * η) y ∂volume) atTop K)
+    (hTarget : ∀ θ ∈ D, ∀ η : C(closure Y, ℝ),
+      Tendsto
+        (fun k ↦ ∑ i : Fin (T.n k), T.m k θ i * η ⟨T.z k i, T.z_mem k i⟩)
+        atTop (𝓝 (∫ y, densityOn Y (p θ * η) y ∂volume)))
     (hScore_unif : ∀ K, IsCompact K → K ⊆ D → ∀ a : Fin r,
       TendstoUniformlyOn
         (fun k θ ↦ Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (T.n k) ↦
@@ -1006,7 +1006,7 @@ theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d
             (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
         atTop (𝓝 0)) := by
   have h := (thm_derivatives_unconditional src Y hY_meas hD p hp_diff hp_pos hp_prob T
-    hTarget_unif hScore_unif w hw φ hφ hφ_mean lam Lam hR).2 hρ g hg hg_bdry
+    hTarget hScore_unif w hw φ hφ hφ_mean lam Lam hR).2 hρ g hg hg_bdry
   exact LaguerreLaplacian.gaussian_inference hD h.1 h.2.1 h.2.2 y hΓ
 
 open scoped Classical in
@@ -1079,7 +1079,7 @@ theorem thm_derivatives_unconditional_ofPartition {d r : ℕ} [NeZero d]
             (fderiv ℝ (obsVec src g φ)) atTop K)) :=
   thm_derivatives_unconditional src Y P.measurableSet_Y hD p hp_diff hp_pos hp_prob
     (FixedSeedTargetSeq.ofPartition p hp_diff hp_pos hp_prob P)
-    (ofPartition_target_unif p hp_diff hp_pos hp_prob P)
+    (ofPartition_target p hp_diff hp_pos hp_prob P)
     (ofPartition_score_unif hD p hp_diff hp_pos hp_prob P)
     w hw φ hφ hφ_mean lam Lam hR
 
@@ -1154,7 +1154,7 @@ theorem thm_derivatives_unconditional_ofQuadrature {d r : ℕ} [NeZero d]
             (fderiv ℝ (obsVec src g φ)) atTop K)) :=
   thm_derivatives_unconditional src Y hY_meas hD p hp_diff hp_pos hp_prob
     (FixedSeedTargetSeq.ofQuadrature p hp_diff hp_pos Qseq)
-    (ofQuadrature_target_unif hD p hp_diff hp_pos hp_prob Qseq)
+    (ofQuadrature_target p hp_diff hp_pos hp_prob Qseq)
     (ofQuadrature_score_unif hY_meas hD p hp_diff hp_pos hp_prob Qseq)
     w hw φ hφ hφ_mean lam Lam hR
 
