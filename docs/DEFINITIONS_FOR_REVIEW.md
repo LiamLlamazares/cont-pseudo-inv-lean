@@ -2,7 +2,7 @@
 
 A self-contained index of every key definition, characterization lemma, external boundary axiom, and proved theorem in `LaguerreLaplacian` (formalizing *"Limits of Laguerre graph Laplacians and transport derivatives"*, Théo Lavier and Liam Llamazares).
 
-Every theorem, proposition, corollary, lemma, and example in the manuscript is **proved completely sorry-free** across **43 `.lean` files (57,800 lines)** with **zero errors and zero warnings** under `weak.linter.mathlibStandardSet = true` and `linter.unusedVariables = true`, **5 textbook theorems discharged internally**, and **29 classical PDE/OT/GMT axioms** strictly isolated inside `LaguerreLaplacian/External/`.
+Every theorem, proposition, corollary, lemma, and example in the manuscript is **proved completely sorry-free** across **43 `.lean` files (58,000 lines)** with **zero errors and zero warnings** under `weak.linter.mathlibStandardSet = true` and `linter.unusedVariables = true`, **5 textbook theorems discharged internally**, and **29 classical PDE/OT/GMT axioms** strictly isolated inside `LaguerreLaplacian/External/`.
 
 ## Quick Index
 
@@ -105,21 +105,21 @@ Every theorem, proposition, corollary, lemma, and example in the manuscript is *
 
 | Declaration | Lines | Plain-English Gloss |
 |---|---|---|
-| `negLogLikelihood Γ y S θ` | `58-62` | `Φ(θ) = (1/2) (S(θ) - y)ᵀ Γ⁻¹ (S(θ) - y)`. |
-| `jacobianMatrix S θ` | `66-69` | `J(θ) = DS(θ) ∈ ℝ^{q × r}` via `Matrix.toEuclideanLin.symm (fderiv ℝ S θ).toLinearMap`. |
-| `gaussNewtonMatrix Γ S θ` | `73-77` | `F(θ) = J(θ)ᵀ Γ⁻¹ J(θ) ∈ ℝ^{r × r}`. |
-| `hellingerDist μ ν` | `82-85` | `H(μ, ν) = √((1/2) ∫ (√(dμ/d(μ+ν)) - √(dν/d(μ+ν)))² d(μ+ν))`. |
-| `affineObservationModel S θbar θ` | `89-92` | `S(θbar) + DS(θbar)(θ - θbar)`. |
-| `affinePosteriorCov C₀ Γ J` | `96-99` | `C = (C₀⁻¹ + Jᵀ Γ⁻¹ J)⁻¹`. |
-| `affinePosteriorMean C₀ Γ θ₀ θbar y s J` | `104-111` | `θ̂ = C (C₀⁻¹ θ₀ + Jᵀ Γ⁻¹ (y - s + J θbar))`. |
+| `negLogLikelihood Γ y S θ` | `59-63` | `Φ(θ) = (1/2) (S(θ) - y)ᵀ Γ⁻¹ (S(θ) - y)`. |
+| `jacobianMatrix S θ` | `67-70` | `J(θ) = DS(θ) ∈ ℝ^{q × r}` via `Matrix.toEuclideanLin.symm (fderiv ℝ S θ).toLinearMap`. |
+| `gaussNewtonMatrix Γ S θ` | `74-78` | `F(θ) = J(θ)ᵀ Γ⁻¹ J(θ) ∈ ℝ^{r × r}`. |
+| `hellingerDist μ ν` | `83-86` | `H(μ, ν) = √((1/2) ∫ (√(dμ/d(μ+ν)) - √(dν/d(μ+ν)))² d(μ+ν))`. |
+| `affineObservationModel S θbar θ` | `90-93` | `S(θbar) + DS(θbar)(θ - θbar)`. |
+| `affinePosteriorCov C₀ Γ J` | `97-100` | `C = (C₀⁻¹ + Jᵀ Γ⁻¹ J)⁻¹`. |
+| `affinePosteriorMean C₀ Γ θ₀ θbar y s J` | `105-112` | `θ̂ = C (C₀⁻¹ θ₀ + Jᵀ Γ⁻¹ (y - s + J θbar))`. |
 
 ### Keystone Theorem (`LaguerreLaplacian/Inference/GaussianInference.lean`)
 
-- **`gaussian_inference`** (`GaussianInference.lean:1051-1091`):
+- **`gaussian_inference`** (`GaussianInference.lean:1235-1293`):
   Given open `D ⊆ ℝ^r`, `ContDiffOn ℝ 1 S D`, `ContDiffOn ℝ 1 (S_N N) D`, compact-uniform convergence of `S_N → S` and `fderiv S_N → fderiv S` on every compact `K ⊆ D`, data `y ∈ ℝ^q`, and `Γ.PosDef`:
-  1. uniform convergence on every compact `K ⊆ D` of `Φ_N → Φ`, `∇Φ_N → ∇Φ`, and `F_N → F`;
-  2. **(i)** for every probability measure `π₀` with `π₀.support ⊆ K`, `tvDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0` and `hellingerDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0`;
-  3. **(ii)** for every `θbar ∈ D`, `θ₀ ∈ ℝ^r`, and `C₀.PosDef`, the tilted affine Gaussian posterior equals `multivariateGaussian θ̂ C` and `(θ̂_N, C_N) → (θ̂, C)`.
+  1. **(i)** uniform convergence on every compact `K ⊆ D` of `Φ_N → Φ`, `∇Φ_N → ∇Φ`, and `F_N → F`;
+  2. **(ii)** for every probability measure `π₀` with `π₀.support ⊆ K`, `tvDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0` and `hellingerDist (π₀.tilted (-Φ_N)) (π₀.tilted (-Φ)) → 0`;
+  3. **(iii)** for every `θbar ∈ D`, `θ₀ ∈ ℝ^r`, and `C₀.PosDef`, the tilted affine Gaussian posterior equals `multivariateGaussian θ̂ C`, `(θ̂_N, C_N) → (θ̂, C)`, and `multivariateGaussian θ̂_N C_N → multivariateGaussian θ̂ C` in total variation (`tvDist`) and Hellinger distance (`hellingerDist`).
 
 ---
 
@@ -232,7 +232,7 @@ All three textbook theorems below were completely proved internally using pure M
 | `thm_main_euclidean_spectrum` | `Transport/MainTheorem.lean:641` | **End-to-End Corollary 2.1** (`cor:euclidean-spectrum`) | Same 9 `Phase2External` |
 | `thm_derivatives_unconditional` | `Transport/MainTheorem.lean:748` | **Unconditional Main Theorem 2** (`thm:derivatives`) | Same 9 `Phase2External` + `EXT-OT-1b` + 3 `Phase3External` |
 | `thm_derivatives_gaussian_inference_unconditional` | `Transport/MainTheorem.lean:914` | **Unconditional Corollary 4.5** (`cor:gaussian-inference`) | Same as `thm_derivatives_unconditional` |
-| `thm_derivatives_unconditional_ofPartition`, `_ofQuadrature` | `Transport/MainTheorem.lean:987,1061` | **Remark 4.4 (a)--(b)** (`rmk:review-quadrature`) | Same as `thm_derivatives_unconditional` (0 extra axioms for the reductions) |
+| `thm_derivatives_unconditional_ofPartition`, `_ofQuadrature` | `Transport/MainTheorem.lean:1005,1079` | **Remark 4.4 (a)--(b)** (`rmk:review-quadrature`) | Same as `thm_derivatives_unconditional` (0 extra axioms for the reductions) |
 
 ### 6d. Formalization Conventions ([ERRATA-AND-DEVIATIONS.md](ERRATA-AND-DEVIATIONS.md))
 - `[NeZero d]` ($d \ge 1$) for `μHE[d - 1]` and divergence theorem.
@@ -250,7 +250,7 @@ All three textbook theorems below were completely proved internally using pure M
 - `LaguerreLaplacian/External/Phase3External.lean` (3 incremental textbook axioms: `ext_semiDiscrete_kantorovich_hasFDerivAt` `L55`, `ext_semiDiscrete_cellMass_contDiff` `L68`, `ext_gauss_green_ibp_lipschitz` `L85`)
 - `LaguerreLaplacian/Derivatives/DiscreteDerivative.lean` (`lem_review_discrete_derivative` `L1206`)
 - `LaguerreLaplacian/Derivatives/Observations.lean` (`lem_review_observations` `L159`)
-- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`thm_derivatives` `L2352`, `thm_derivatives_gaussian_inference` `L2885`, `ofPartition_*` `L3021,3129`, `ofQuadrature_*` `L3516,3563`)
+- `LaguerreLaplacian/Derivatives/TransportDerivatives.lean` (`thm_derivatives` `L2352`, `thm_derivatives_gaussian_inference` `L2885`, `ofPartition_*` `L3039,3147`, `ofQuadrature_*` `L3534,3581`)
 
 ### 7a. Key Definitions (`Derivatives/Defs.lean`)
 
@@ -269,7 +269,7 @@ All three textbook theorems below were completely proved internally using pure M
 | `lem_review_observations` | `Derivatives/Observations.lean:159` | Lemma 4.2 (`lem:review-observations`) | Standard + `EXT-PDE-1b` (`ext_gauss_green_ibp_lipschitz`) |
 | `thm_derivatives` | `Derivatives/TransportDerivatives.lean:2352` | Main Theorem 2 (`thm:derivatives`) | Standard + `EXT-OT-1b`, `EXT-OT-3`, `EXT-OT-4`, `EXT-PDE-1b` (`EXT-OT-2` and `EXT-CVX-1` unused) |
 | `thm_derivatives_gaussian_inference` | `Derivatives/TransportDerivatives.lean:2885` | End-to-end `thm:derivatives` + `cor:gaussian-inference` | Same as `thm_derivatives` (unconditionally discharged in `Transport/MainTheorem.lean:914`) |
-| `ofPartition_target_unif`, `ofPartition_score_unif`, `ofQuadrature_target_unif`, `ofQuadrature_score_unif` | `Derivatives/TransportDerivatives.lean:3021,3129,3516,3563` | Remark 4.4 (a)--(b) (`rmk:review-quadrature`) | **Standard only** (zero custom axioms) |
+| `ofPartition_target_unif`, `ofPartition_score_unif`, `ofQuadrature_target_unif`, `ofQuadrature_score_unif` | `Derivatives/TransportDerivatives.lean:3039,3147,3534,3581` | Remark 4.4 (a)--(b) (`rmk:review-quadrature`) | **Standard only** (zero custom axioms) |
 
 ### 7c. Formalization Conventions ([ERRATA-AND-DEVIATIONS.md](ERRATA-AND-DEVIATIONS.md))
 - Compositional interfaces (`hker` from `lem_poincare`, `hMain` from `thm_main` (i)) + unbundled `*OfSeeds` bridges.

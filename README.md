@@ -2,7 +2,7 @@
 
 Lean 4 + Mathlib (`v4.36.0`) formalization of **"Limits of Laguerre graph Laplacians and transport derivatives"** by Théo Lavier and Liam Llamazares.
 
-Every theorem, proposition, corollary, lemma, and example in the manuscript is formalized and **proved completely sorry-free** across **43 Lean files (~57,800 lines)** with **zero errors and zero warnings** under `weak.linter.mathlibStandardSet = true` and `linter.unusedVariables = true`.
+Every theorem, proposition, corollary, lemma, and example in the manuscript is formalized and **proved completely sorry-free** across **43 Lean files (~58,000 lines)** with **zero errors and zero warnings** under `weak.linter.mathlibStandardSet = true` and `linter.unusedVariables = true`.
 
 ---
 
@@ -36,7 +36,7 @@ lake exe cache get
 |---|---|---|---|
 | **Prop. A.1** (Abstract convergence) | `Framework.prop_convergence`, `Framework.prop_convergence_L2` | [Convergence.lean](LaguerreLaplacian/Framework/Convergence.lean#L169) | **0** (standard Lean only) |
 | **Cor. 2.1** (Euclidean spectrum) | `Framework.cor_euclidean_spectrum`, `thm_main_euclidean_spectrum` | [EuclideanSpectrum.lean](LaguerreLaplacian/Spectra/EuclideanSpectrum.lean#L498), [MainTheorem.lean](LaguerreLaplacian/Transport/MainTheorem.lean#L641) | **0** (standalone) / **9** (end-to-end) |
-| **Cor. 4.5** (Gaussian inference) | `gaussian_inference`, `thm_derivatives_gaussian_inference_unconditional` | [GaussianInference.lean](LaguerreLaplacian/Inference/GaussianInference.lean#L1051), [MainTheorem.lean](LaguerreLaplacian/Transport/MainTheorem.lean#L914) | **0** (standalone) / **13** (end-to-end) |
+| **Cor. 4.5** (Gaussian inference) | `gaussian_inference`, `thm_derivatives_gaussian_inference_unconditional` | [GaussianInference.lean](LaguerreLaplacian/Inference/GaussianInference.lean#L1235), [MainTheorem.lean](LaguerreLaplacian/Transport/MainTheorem.lean#L914) | **0** (standalone) / **13** (end-to-end) |
 | **Lem. B.4** (Affine jump lift) | `jump_lift_lipschitz` | [AffineLiftLipschitz.lean](LaguerreLaplacian/Jumps/AffineLiftLipschitz.lean#L844) | **0** (standard Lean only) |
 | **Eq. (3.1), Lems. 3.1--3.2** (Poincaré & compactness) | `lem_translation_estimate`, `lem_poincare`, `lem_compactness` | [PoincareCompactness.lean](LaguerreLaplacian/Transport/PoincareCompactness.lean#L1313) | **0** (standard Lean only) |
 | **Ex. 3.4** (1D centroids) | `ex_centroids` | [CentroidsExample.lean](LaguerreLaplacian/Transport/CentroidsExample.lean#L196) | **0** (standard Lean only) |
@@ -46,7 +46,7 @@ lake exe cache get
 | **Main Theorem 1** (Regular transport) | **`thm_main`** | [MainTheorem.lean](LaguerreLaplacian/Transport/MainTheorem.lean#L343) | **9** (`Phase2External`) |
 | **Lems. 4.1--4.2** (Discrete derivatives & observations) | `Derivatives.lem_review_discrete_derivative`, `Derivatives.lem_review_observations` | [DiscreteDerivative.lean](LaguerreLaplacian/Derivatives/DiscreteDerivative.lean#L1206), [Observations.lean](LaguerreLaplacian/Derivatives/Observations.lean#L159) | **3** / **1** |
 | **Main Theorem 2** (Transport derivatives) | **`thm_derivatives_unconditional`** (`Derivatives.thm_derivatives`) | [MainTheorem.lean](LaguerreLaplacian/Transport/MainTheorem.lean#L748), [TransportDerivatives.lean](LaguerreLaplacian/Derivatives/TransportDerivatives.lean#L2352) | **13** (unconditional) / **5** (modular) |
-| **Rmk. 4.4** (Partitions & quadrature) | `Derivatives.ofPartition_*`, `Derivatives.ofQuadrature_*`, `thm_derivatives_unconditional_ofPartition/ofQuadrature` | [TransportDerivatives.lean](LaguerreLaplacian/Derivatives/TransportDerivatives.lean#L3021), [MainTheorem.lean](LaguerreLaplacian/Transport/MainTheorem.lean#L987) | **0** (reductions) / **13** (end-to-end) |
+| **Rmk. 4.4** (Partitions & quadrature) | `Derivatives.ofPartition_*`, `Derivatives.ofQuadrature_*`, `thm_derivatives_unconditional_ofPartition/ofQuadrature` | [TransportDerivatives.lean](LaguerreLaplacian/Derivatives/TransportDerivatives.lean#L3039), [MainTheorem.lean](LaguerreLaplacian/Transport/MainTheorem.lean#L1005) | **0** (reductions) / **13** (end-to-end) |
 | **Lem. 5.2** (Tear structure) | `lem_jump_structure` | [JumpStructure.lean](LaguerreLaplacian/Jumps/JumpStructure.lean#L42) | **12** |
 | **Lems. B.1--B.2** (Lifted Hessians) | `lem_lifted_hessian_a/b`, `lem_lifted_hessian_phi_a/b` | [LiftedHessian.lean](LaguerreLaplacian/Jumps/LiftedHessian.lean#L1789), [LiftedHessianPhi.lean](LaguerreLaplacian/Jumps/LiftedHessianPhi.lean#L1438) | **1** / **1** / **1** / **14** |
 | **Lem. 5.3** (Jump lower bound) | `lem_jump_lower` | [JumpLower.lean](LaguerreLaplacian/Jumps/JumpLower.lean#L3513) | **14** (**2** given `lem_jump_structure`) |

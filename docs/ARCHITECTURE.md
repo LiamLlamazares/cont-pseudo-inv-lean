@@ -36,7 +36,7 @@ flowchart BT
     LemDiscDeriv["Lem 4.1 (lem_review_discrete_derivative): Weight C^1 via IFT & d_theta phi_N = I_N u_N"]
     LemObs["Lem 4.2 (lem_review_observations): IBP for averaged observations S(theta)"]
     ThmDeriv["Main Thm 2 (thm_derivatives_unconditional): C^1 limit potential & uniform derivative convergence"]
-    CorGauss["Cor 4.3 (thm_derivatives_gaussian_inference_unconditional): Nonlinear TV/Hellinger & affine posteriors"]
+    CorGauss["Cor 4.5 (thm_derivatives_gaussian_inference_unconditional): Nonlinear & affine TV/Hellinger posteriors"]
 
     %% Discontinuous Transport Tools (Appendix B) & Section 5
     LemJumpStruct["Lem 5.2 (lem_jump_structure): Tear Sigma C^{1,1}, junctions H^{d-2}, D^2 phi jump"]

@@ -976,7 +976,25 @@ theorem thm_derivatives_gaussian_inference_unconditional {d r q : ℕ} [NeZero d
         atTop (𝓝 (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))) ∧
       Tendsto (fun N ↦
         affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar))
-        atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)))) := by
+        atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))) ∧
+      Tendsto (fun N ↦
+        tvDist
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
+        atTop (𝓝 0) ∧
+      Tendsto (fun N ↦
+        hellingerDist
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
+        atTop (𝓝 0)) := by
   have h := (thm_derivatives_unconditional src Y hY_meas hD p hp_diff hp_pos hp_prob T
     hTarget_unif hScore_unif w hw φ hφ hφ_mean lam Lam hR).2 hρ g hg hg_bdry
   exact LaguerreLaplacian.gaussian_inference hD h.1 h.2.1 h.2.2 y hΓ

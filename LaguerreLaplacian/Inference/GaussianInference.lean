@@ -21,6 +21,7 @@ import Mathlib.Analysis.Calculus.FDeriv.Comp
 import Mathlib.Analysis.Calculus.FDeriv.Linear
 import Mathlib.Analysis.InnerProductSpace.Calculus
 import Mathlib.Analysis.Matrix.PosDef
+import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.Pi
 import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
 import Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace
@@ -34,14 +35,14 @@ import Mathlib.Topology.UniformSpace.UniformConvergenceTopology
 # Gaussian Inference from Averaged Observations (`cor:gaussian-inference`)
 
 This module formalizes Corollary `cor:gaussian-inference` (`sections/applications.tex`,
-lines 98--122) of *Limits of Laguerre graph Laplacians and transport derivatives*:
-1. Uniform convergence on compact sets `K ⊆ D` of the negative log-likelihood `Φ_N`, its
-   gradient `∇Φ_N`, and the Gauss--Newton information matrix `F_N`.
-2. Part (i): convergence of the exact tilted nonlinear posteriors `dπ_N ∝ e^{-Φ_N} dπ_0` in
+lines 259--266) of *Limits of Laguerre graph Laplacians and transport derivatives*:
+1. Part (i): uniform convergence on compact sets `K ⊆ D` of the negative log-likelihood `Φ_N`,
+   its gradient `∇Φ_N`, and the Gauss--Newton information matrix `F_N`.
+2. Part (ii): convergence of the exact tilted nonlinear posteriors `dπ_N ∝ e^{-Φ_N} dπ_0` in
    total variation and Hellinger distance for any prior `π_0` supported on a compact `K ⊆ D`.
-3. Part (ii): exact Gaussian posterior formula `N(θ̂, C)` for the linearised (affine)
-   observation model and convergence of the discrete posterior means `θ̂_N → θ̂` and
-   covariances `C_N → C`.
+3. Part (iii): exact Gaussian posterior formula `N(θ̂, C)` for the linearised (affine)
+   observation model, convergence of the discrete posterior means `θ̂_N → θ̂` and covariances
+   `C_N → C`, and total variation and Hellinger convergence `N(θ̂_N, C_N) → N(θ̂, C)`.
 -/
 
 @[expose] public section
@@ -111,7 +112,7 @@ noncomputable def affinePosteriorMean {r q : ℕ}
         (Jᵀ * Γ⁻¹) *ᵥ (WithLp.ofLp y - WithLp.ofLp s + J *ᵥ WithLp.ofLp θbar))
 
 /-!
-### Section 1: Uniform Convergence of `Φ_N`, `∇Φ_N`, and `F_N`
+### Section 1: Uniform Convergence of `Φ_N`, `∇Φ_N`, and `F_N` (Part (i))
 -/
 
 private lemma mulVec_dotProduct {m n : ℕ}
@@ -292,7 +293,7 @@ private lemma gaussian_inference_uniform
     exact tendstoUniformlyOn_comp_of_continuous hK hDS_cont hconvDS hgF
 
 /-!
-### Section 2: Total Variation and Hellinger Convergence of Nonlinear Posteriors (Part (i))
+### Section 2: Total Variation and Hellinger Convergence of Nonlinear Posteriors (Part (ii))
 -/
 
 private lemma withDensity_le_of_ae_le {α : Type*} [MeasurableSpace α]
@@ -303,7 +304,7 @@ private lemma withDensity_le_of_ae_le {α : Type*} [MeasurableSpace α]
   exact lintegral_mono_ae (ae_restrict_of_ae h)
 
 private lemma tvDist_withDensity_eq_integral {α : Type*} [MeasurableSpace α]
-    {μ : Measure α} [IsFiniteMeasure μ]
+    {μ : Measure α}
     {f g : α → ℝ≥0∞} (hf : Integrable f μ) (hg : Integrable g μ) :
     tvDist (μ.withDensity f) (μ.withDensity g) = ∫ x, |(f x).toReal - (g x).toReal| ∂μ := by
   have hf_lt : ∫⁻ x, f x ∂μ ≠ ∞ := hf.hasFiniteIntegral.ne
@@ -605,8 +606,15 @@ private lemma gaussian_inference_nonlinear_posteriors
   exact ⟨htv, hhell⟩
 
 /-!
-### Section 3: Affine Gaussian Posterior Identity and Convergence (Part (ii))
+### Section 3: Affine Gaussian Posterior Identity and Convergence (Part (iii))
 -/
+
+/-- Explicit Lebesgue density of the nondegenerate multivariate Gaussian `N(μ, M)`. -/
+private noncomputable def gaussianDensity {r : ℕ}
+    (μ : EuclideanSpace ℝ (Fin r)) (M : Matrix (Fin r) (Fin r) ℝ)
+    (x : EuclideanSpace ℝ (Fin r)) : ℝ :=
+  (Real.sqrt M.det)⁻¹ * (Real.sqrt (2 * Real.pi))⁻¹ ^ r *
+    Real.exp (-(1 / 2 : ℝ) * (WithLp.ofLp (x - μ) ⬝ᵥ (M⁻¹ *ᵥ WithLp.ofLp (x - μ))))
 
 private lemma pi_gaussianReal_eq_withDensity (r : ℕ) :
     Measure.pi (fun _ : Fin r ↦ gaussianReal 0 1) =
@@ -678,11 +686,10 @@ private lemma map_withDensity_of_map_eq_smul {α β : Type*} [MeasurableSpace α
   exact (lintegral_const_mul c hcomp_meas).symm
 
 private lemma stdGaussian_eq_withDensity (r : ℕ) :
-    ∃ c : ℝ, 0 < c ∧
-      stdGaussian (EuclideanSpace ℝ (Fin r)) =
-        volume.withDensity (fun x ↦ ENNReal.ofReal
-          (c * Real.exp (-(1 / 2 : ℝ) * (WithLp.ofLp x ⬝ᵥ WithLp.ofLp x)))) := by
-  refine ⟨(Real.sqrt (2 * Real.pi))⁻¹ ^ r, by positivity, ?_⟩
+    stdGaussian (EuclideanSpace ℝ (Fin r)) =
+      volume.withDensity (fun x ↦ ENNReal.ofReal
+        ((Real.sqrt (2 * Real.pi))⁻¹ ^ r *
+          Real.exp (-(1 / 2 : ℝ) * (WithLp.ofLp x ⬝ᵥ WithLp.ofLp x)))) := by
   rw [← map_pi_eq_stdGaussian, pi_gaussianReal_eq_withDensity r]
   have he := PiLp.volume_preserving_toLp (Fin r)
   have hmap : (volume : Measure (Fin r → ℝ)).map (MeasurableEquiv.toLp 2 (Fin r → ℝ)) =
@@ -700,12 +707,9 @@ private lemma stdGaussian_eq_withDensity (r : ℕ) :
 open scoped MatrixOrder Matrix.Norms.L2Operator in
 private lemma multivariateGaussian_eq_withDensity {r : ℕ}
     (μ : EuclideanSpace ℝ (Fin r)) {M : Matrix (Fin r) (Fin r) ℝ} (hM : M.PosDef) :
-    ∃ c : ℝ, 0 < c ∧
-      multivariateGaussian μ M =
-        volume.withDensity (fun x ↦ ENNReal.ofReal
-          (c * Real.exp (-(1 / 2 : ℝ) *
-            (WithLp.ofLp (x - μ) ⬝ᵥ (M⁻¹ *ᵥ WithLp.ofLp (x - μ)))))) := by
-  obtain ⟨c₀, hc₀, hstd⟩ := stdGaussian_eq_withDensity r
+    multivariateGaussian μ M =
+      volume.withDensity (fun x ↦ ENNReal.ofReal (gaussianDensity μ M x)) := by
+  have hstd := stdGaussian_eq_withDensity r
   let A : Matrix (Fin r) (Fin r) ℝ := CFC.sqrt M
   have hM_nonneg : (0 : Matrix (Fin r) (Fin r) ℝ) ≤ M := hM.posSemidef.nonneg
   have hAA : A * A = M := CFC.sqrt_mul_sqrt_self M hM_nonneg
@@ -722,11 +726,14 @@ private lemma multivariateGaussian_eq_withDensity {r : ℕ}
     rw [Matrix.transpose_nonsing_inv, hAsymm]
   let T : EuclideanSpace ℝ (Fin r) →ₗ[ℝ] EuclideanSpace ℝ (Fin r) :=
     (Matrix.toEuclideanCLM (𝕜 := ℝ) A).toLinearMap
-  have hT_det : LinearMap.det T ≠ 0 := by
-    have hdet_eq : LinearMap.det T = A.det := by
-      have h1 : T = Matrix.toEuclideanLin A := rfl
-      rw [h1, Matrix.toEuclideanLin_eq_toLin_orthonormal, LinearMap.det_toLin]
-    rwa [hdet_eq]
+  have hdet_eq : LinearMap.det T = A.det := by
+    have h1 : T = Matrix.toEuclideanLin A := rfl
+    rw [h1, Matrix.toEuclideanLin_eq_toLin_orthonormal, LinearMap.det_toLin]
+  have hT_det : LinearMap.det T ≠ 0 := by rwa [hdet_eq]
+  have hdet_abs : |(LinearMap.det T)⁻¹| = (Real.sqrt M.det)⁻¹ := by
+    rw [hdet_eq, abs_inv]
+    congr 1
+    rw [← Real.sqrt_sq_eq_abs, sq, ← Matrix.det_mul, hAA]
   have hA_unit : IsUnit A.det := isUnit_iff_ne_zero.mpr hAdet
   let eLin : EuclideanSpace ℝ (Fin r) ≃L[ℝ] EuclideanSpace ℝ (Fin r) :=
     { toLinearMap := T
@@ -756,18 +763,19 @@ private lemma multivariateGaussian_eq_withDensity {r : ℕ}
       Measure.map_smul, map_add_left_eq_self]
     exact (measurable_const_add μ).aemeasurable
   have hmeas_std : Measurable (fun x : EuclideanSpace ℝ (Fin r) ↦
-      ENNReal.ofReal (c₀ * Real.exp (-(1 / 2 : ℝ) * (WithLp.ofLp x ⬝ᵥ WithLp.ofLp x)))) := by
+      ENNReal.ofReal ((Real.sqrt (2 * Real.pi))⁻¹ ^ r *
+        Real.exp (-(1 / 2 : ℝ) * (WithLp.ofLp x ⬝ᵥ WithLp.ofLp x)))) := by
     refine Measurable.ennreal_ofReal (measurable_const.mul (Real.continuous_exp.measurable.comp
       (measurable_const.mul ?_)))
     exact Finset.measurable_sum _ fun i _ ↦
       ((PiLp.continuous_apply 2 _ i).measurable).mul ((PiLp.continuous_apply 2 _ i).measurable)
-  refine ⟨|(LinearMap.det T)⁻¹| * c₀, by positivity, ?_⟩
   rw [multivariateGaussian, hstd]
   change (volume.withDensity _).map eAff = _
   rw [map_withDensity_of_map_eq_smul eAff hmap_vol hmeas_std]
   congr 1
   ext y
-  rw [← ENNReal.ofReal_mul (abs_nonneg _), mul_assoc, heAff_symm]
+  rw [← ENNReal.ofReal_mul (abs_nonneg _), hdet_abs, ← mul_assoc, heAff_symm]
+  unfold gaussianDensity
   congr 2
   have hdot : WithLp.ofLp (Matrix.toEuclideanCLM (𝕜 := ℝ) A⁻¹ (y - μ)) ⬝ᵥ
       WithLp.ofLp (Matrix.toEuclideanCLM (𝕜 := ℝ) A⁻¹ (y - μ)) =
@@ -875,8 +883,12 @@ private lemma affine_gaussian_posterior_eq {r q : ℕ}
   set θhat := affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) J
   set C := affinePosteriorCov C₀ Γ J
   have hC : C.PosDef := (posDef_posteriorPrecision hC₀ hΓ J).inv
-  obtain ⟨c₀, hc₀, hprior_raw⟩ := multivariateGaussian_eq_withDensity θ₀ hC₀
-  obtain ⟨c₁, hc₁, hpost_raw⟩ := multivariateGaussian_eq_withDensity θhat hC
+  set c₀ : ℝ := (Real.sqrt C₀.det)⁻¹ * (Real.sqrt (2 * Real.pi))⁻¹ ^ r
+  set c₁ : ℝ := (Real.sqrt C.det)⁻¹ * (Real.sqrt (2 * Real.pi))⁻¹ ^ r
+  have hc₀ : 0 < c₀ := by have := hC₀.det_pos; positivity
+  have hc₁ : 0 < c₁ := by have := hC.det_pos; positivity
+  have hprior_raw := multivariateGaussian_eq_withDensity θ₀ hC₀
+  have hpost_raw := multivariateGaussian_eq_withDensity θhat hC
   obtain ⟨K, hK⟩ := complete_square_affine hC₀ hΓ θ₀ θbar y (S θbar) J
   let qPrior : EuclideanSpace ℝ (Fin r) → ℝ := fun θ ↦
     (1 / 2 : ℝ) * (WithLp.ofLp (θ - θ₀) ⬝ᵥ (C₀⁻¹ *ᵥ WithLp.ofLp (θ - θ₀)))
@@ -887,11 +899,11 @@ private lemma affine_gaussian_posterior_eq {r q : ℕ}
   have hprior : multivariateGaussian θ₀ C₀ =
       volume.withDensity (fun θ ↦ ENNReal.ofReal (c₀ * Real.exp (-qPrior θ))) := by
     convert hprior_raw using 2
-    ext θ; simp only [qPrior, neg_mul]
+    ext θ; simp only [gaussianDensity, c₀, qPrior, neg_mul]
   have hpost : multivariateGaussian θhat C =
       volume.withDensity (fun θ ↦ ENNReal.ofReal (c₁ * Real.exp (-qPost θ))) := by
     convert hpost_raw using 2
-    ext θ; simp only [qPost, neg_mul]
+    ext θ; simp only [gaussianDensity, c₁, qPost, neg_mul]
   have hsum : ∀ θ, qPrior θ + Φaff θ = qPost θ + K := fun θ ↦ by
     have hmod : affineObservationModel S θbar θ =
         S θbar + Matrix.toEuclideanLin J (θ - θbar) := by
@@ -963,6 +975,154 @@ private lemma affine_gaussian_posterior_eq {r q : ℕ}
   congr 1
   rw [mul_div_assoc', hprod θ, mul_div_cancel_left₀ _ hZpos.ne']
 
+/-- Scheffé's lemma: nonnegative integrable densities with matching total integral that converge
+pointwise converge in `L¹`. -/
+private lemma tendsto_integral_abs_sub_of_nonneg_tendsto {α : Type*} [MeasurableSpace α]
+    {μ : Measure α} {p_N : ℕ → α → ℝ} {p : α → ℝ}
+    (hpN_nn : ∀ N x, 0 ≤ p_N N x) (hp_nn : ∀ x, 0 ≤ p x)
+    (hpN_int : ∀ N, Integrable (p_N N) μ) (hp_int : Integrable p μ)
+    (hInt_eq : ∀ N, ∫ x, p_N N x ∂μ = ∫ x, p x ∂μ)
+    (hpt : ∀ x, Tendsto (fun N ↦ p_N N x) atTop (𝓝 (p x))) :
+    Tendsto (fun N ↦ ∫ x, |p_N N x - p x| ∂μ) atTop (𝓝 0) := by
+  let g_N : ℕ → α → ℝ := fun N x ↦ max (p x - p_N N x) 0
+  have hg_meas : ∀ N, AEStronglyMeasurable (g_N N) μ := fun N ↦
+    (hp_int.aestronglyMeasurable.sub (hpN_int N).aestronglyMeasurable).sup
+      aestronglyMeasurable_const
+  have hg_bound : ∀ N, ∀ᵐ x ∂μ, ‖g_N N x‖ ≤ p x := fun N ↦ ae_of_all _ fun x ↦ by
+    have hnn : 0 ≤ g_N N x := le_max_right _ _
+    rw [Real.norm_of_nonneg hnn]
+    exact max_le (sub_le_self _ (hpN_nn N x)) (hp_nn x)
+  have hg_lim : ∀ᵐ x ∂μ, Tendsto (fun N ↦ g_N N x) atTop (𝓝 (0 : ℝ)) := ae_of_all _ fun x ↦ by
+    have hsub : Tendsto (fun N ↦ p x - p_N N x) atTop (𝓝 0) := by
+      simpa using (tendsto_const_nhds (x := p x)).sub (hpt x)
+    simpa [g_N] using hsub.max (tendsto_const_nhds (x := (0 : ℝ)))
+  have hg_tend : Tendsto (fun N ↦ ∫ x, g_N N x ∂μ) atTop (𝓝 0) := by
+    simpa using tendsto_integral_of_dominated_convergence p hg_meas hp_int hg_bound hg_lim
+  have hg_int : ∀ N, Integrable (g_N N) μ := fun N ↦ hp_int.mono' (hg_meas N) (hg_bound N)
+  have h2_tend : Tendsto (fun N ↦ 2 * ∫ x, g_N N x ∂μ) atTop (𝓝 0) := by
+    simpa using hg_tend.const_mul (2 : ℝ)
+  refine h2_tend.congr fun N ↦ ?_
+  have habs : ∀ x, |p_N N x - p x| = (p_N N x - p x) + 2 * g_N N x := fun x ↦ by
+    dsimp only [g_N]
+    by_cases h : p_N N x ≤ p x
+    · rw [abs_of_nonpos (sub_nonpos.mpr h), max_eq_left (sub_nonneg.mpr h)]; ring
+    · have h' := le_of_not_ge h
+      rw [abs_of_nonneg (sub_nonneg.mpr h'), max_eq_right (sub_nonpos.mpr h')]; ring
+  calc 2 * ∫ x, g_N N x ∂μ
+      = ((∫ x, p_N N x ∂μ) - (∫ x, p x ∂μ)) + 2 * ∫ x, g_N N x ∂μ := by rw [hInt_eq N]; ring
+    _ = (∫ x, (p_N N x - p x) ∂μ) + ∫ x, 2 * g_N N x ∂μ := by
+        rw [integral_sub (hpN_int N) hp_int, integral_const_mul]
+    _ = ∫ x, ((p_N N x - p x) + 2 * g_N N x) ∂μ :=
+        (integral_add ((hpN_int N).sub hp_int) ((hg_int N).const_mul 2)).symm
+    _ = ∫ x, |p_N N x - p x| ∂μ := by simp_rw [habs]
+
+private lemma gaussianDensity_props {r : ℕ}
+    (μ : EuclideanSpace ℝ (Fin r)) {M : Matrix (Fin r) (Fin r) ℝ} (hM : M.PosDef) :
+    (∀ x, 0 ≤ gaussianDensity μ M x) ∧
+    Integrable (fun x ↦ ENNReal.ofReal (gaussianDensity μ M x)) volume ∧
+    Integrable (gaussianDensity μ M) volume ∧
+    ∫ x, gaussianDensity μ M x ∂volume = 1 := by
+  have hdet : 0 < M.det := hM.det_pos
+  have hnn : ∀ x, 0 ≤ gaussianDensity μ M x := fun x ↦ by
+    unfold gaussianDensity; positivity
+  have hcont : Continuous (gaussianDensity μ M) := by
+    have hEq : gaussianDensity μ M = fun x ↦
+        (Real.sqrt M.det)⁻¹ * (Real.sqrt (2 * Real.pi))⁻¹ ^ r *
+          Real.exp (-((1 / 2 : ℝ) * (WithLp.ofLp (x - μ) ⬝ᵥ (M⁻¹ *ᵥ WithLp.ofLp (x - μ))))) := by
+      ext x; simp only [gaussianDensity, neg_mul]
+    rw [hEq]
+    exact continuous_const.mul (Real.continuous_exp.comp (continuous_quadForm M⁻¹ μ).neg)
+  have huniv : ∫⁻ x, ENNReal.ofReal (gaussianDensity μ M x) ∂volume = 1 := by
+    have h1 : (multivariateGaussian μ M) Set.univ = 1 := measure_univ
+    rwa [multivariateGaussian_eq_withDensity μ hM, withDensity_apply _ MeasurableSet.univ,
+      Measure.restrict_univ] at h1
+  have hint_enn : Integrable (fun x ↦ ENNReal.ofReal (gaussianDensity μ M x)) volume := by
+    refine ⟨(hcont.measurable.ennreal_ofReal).aestronglyMeasurable, ?_⟩
+    simp only [HasFiniteIntegral, eNorm_eq_self, huniv]
+    exact ENNReal.one_lt_top
+  have hint : Integrable (gaussianDensity μ M) volume := by
+    refine ⟨hcont.aestronglyMeasurable, ?_⟩
+    rw [HasFiniteIntegral]
+    simp_rw [Real.eNorm_eq_ofReal (hnn _)]
+    rw [huniv]
+    exact ENNReal.one_lt_top
+  have hint_one : ∫ x, gaussianDensity μ M x ∂volume = 1 := by
+    have h1 := ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ hnn)
+    rw [huniv, ← ENNReal.ofReal_one] at h1
+    exact (ENNReal.ofReal_eq_ofReal_iff (integral_nonneg hnn) zero_le_one).mp h1
+  exact ⟨hnn, hint_enn, hint, hint_one⟩
+
+private lemma tendsto_tvDist_hellingerDist_multivariateGaussian {r : ℕ}
+    {μ : EuclideanSpace ℝ (Fin r)} {μ_N : ℕ → EuclideanSpace ℝ (Fin r)}
+    {M : Matrix (Fin r) (Fin r) ℝ} {M_N : ℕ → Matrix (Fin r) (Fin r) ℝ}
+    (hM : M.PosDef) (hMN : ∀ N, (M_N N).PosDef)
+    (hμ : Tendsto μ_N atTop (𝓝 μ))
+    (hM_tend : Tendsto M_N atTop (𝓝 M)) :
+    Tendsto (fun N ↦ tvDist (multivariateGaussian (μ_N N) (M_N N)) (multivariateGaussian μ M))
+      atTop (𝓝 0) ∧
+    Tendsto (fun N ↦
+        hellingerDist (multivariateGaussian (μ_N N) (M_N N)) (multivariateGaussian μ M))
+      atTop (𝓝 0) := by
+  obtain ⟨hp_nn, hp_int_enn, hp_int, hp_one⟩ := gaussianDensity_props μ hM
+  have hpN_props := fun N ↦ gaussianDensity_props (μ_N N) (hMN N)
+  have hdet_tend : Tendsto (fun N ↦ (M_N N).det) atTop (𝓝 M.det) :=
+    (continuous_id.matrix_det.tendsto M).comp hM_tend
+  have hsqrt_det_inv : Tendsto (fun N ↦ (Real.sqrt (M_N N).det)⁻¹) atTop (𝓝 (Real.sqrt M.det)⁻¹) :=
+    ((Real.continuous_sqrt.tendsto _).comp hdet_tend).inv₀ (Real.sqrt_pos.mpr hM.det_pos).ne'
+  have hMinv_cont : ContinuousAt Inv.inv M := by
+    refine continuousAt_matrix_inv _ ?_
+    simpa [Ring.inverse_eq_inv'] using continuousAt_inv₀ hM.det_pos.ne'
+  have hMinv_tend : Tendsto (fun N ↦ (M_N N)⁻¹) atTop (𝓝 M⁻¹) :=
+    hMinv_cont.tendsto.comp hM_tend
+  have hpt : ∀ x, Tendsto (fun N ↦ gaussianDensity (μ_N N) (M_N N) x) atTop
+      (𝓝 (gaussianDensity μ M x)) := fun x ↦ by
+    have hsub : Tendsto (fun N ↦ x - μ_N N) atTop (𝓝 (x - μ)) := tendsto_const_nhds.sub hμ
+    have hx_sub : Tendsto (fun N ↦ WithLp.ofLp (x - μ_N N)) atTop (𝓝 (WithLp.ofLp (x - μ))) :=
+      ((PiLp.continuous_ofLp 2 _).tendsto _).comp hsub
+    have hMvec : Tendsto (fun N ↦ (M_N N)⁻¹ *ᵥ WithLp.ofLp (x - μ_N N)) atTop
+        (𝓝 (M⁻¹ *ᵥ WithLp.ofLp (x - μ))) :=
+      ((continuous_fst.matrix_mulVec continuous_snd).tendsto _).comp
+        (hMinv_tend.prodMk_nhds hx_sub)
+    have hMvec' : Tendsto (fun N ↦ Matrix.toEuclideanCLM (𝕜 := ℝ) (M_N N)⁻¹ (x - μ_N N)) atTop
+        (𝓝 (Matrix.toEuclideanCLM (𝕜 := ℝ) M⁻¹ (x - μ))) :=
+      ((PiLp.continuous_toLp 2 _).tendsto _).comp hMvec
+    have hdot : Tendsto (fun N ↦ WithLp.ofLp (x - μ_N N) ⬝ᵥ ((M_N N)⁻¹ *ᵥ WithLp.ofLp (x - μ_N N)))
+        atTop (𝓝 (WithLp.ofLp (x - μ) ⬝ᵥ (M⁻¹ *ᵥ WithLp.ofLp (x - μ)))) := by
+      simpa only [Matrix.inner_toEuclideanCLM] using hsub.inner (𝕜 := ℝ) hMvec'
+    have hexp : Tendsto (fun N ↦ Real.exp (-(1 / 2 : ℝ) *
+        (WithLp.ofLp (x - μ_N N) ⬝ᵥ ((M_N N)⁻¹ *ᵥ WithLp.ofLp (x - μ_N N))))) atTop
+        (𝓝 (Real.exp (-(1 / 2 : ℝ) * (WithLp.ofLp (x - μ) ⬝ᵥ (M⁻¹ *ᵥ WithLp.ofLp (x - μ)))))) :=
+      (Real.continuous_exp.tendsto _).comp (hdot.const_mul (-(1 / 2 : ℝ)))
+    exact (hsqrt_det_inv.mul tendsto_const_nhds).mul hexp
+  have hL1 : Tendsto (fun N ↦ ∫ x, |gaussianDensity (μ_N N) (M_N N) x - gaussianDensity μ M x|
+      ∂volume) atTop (𝓝 0) :=
+    tendsto_integral_abs_sub_of_nonneg_tendsto (fun N ↦ (hpN_props N).1) hp_nn
+      (fun N ↦ (hpN_props N).2.2.1) hp_int (fun N ↦ by rw [(hpN_props N).2.2.2, hp_one]) hpt
+  have htv : Tendsto (fun N ↦
+      tvDist (multivariateGaussian (μ_N N) (M_N N)) (multivariateGaussian μ M)) atTop (𝓝 0) := by
+    refine hL1.congr fun N ↦ ?_
+    rw [multivariateGaussian_eq_withDensity (μ_N N) (hMN N),
+      multivariateGaussian_eq_withDensity μ hM,
+      tvDist_withDensity_eq_integral (hpN_props N).2.1 hp_int_enn]
+    refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+    dsimp only
+    rw [ENNReal.toReal_ofReal ((hpN_props N).1 x), ENNReal.toReal_ofReal (hp_nn x)]
+  have hhell : Tendsto (fun N ↦
+      hellingerDist (multivariateGaussian (μ_N N) (M_N N)) (multivariateGaussian μ M))
+      atTop (𝓝 0) := by
+    have h_upper : Tendsto (fun N ↦ Real.sqrt ((1 / 2 : ℝ) *
+        tvDist (multivariateGaussian (μ_N N) (M_N N)) (multivariateGaussian μ M)))
+        atTop (𝓝 0) := by
+      have h1 : Tendsto (fun N ↦ (1 / 2 : ℝ) *
+          tvDist (multivariateGaussian (μ_N N) (M_N N)) (multivariateGaussian μ M))
+          atTop (𝓝 0) := by
+        simpa using htv.const_mul (1 / 2 : ℝ)
+      have h2 := (Real.continuous_sqrt.tendsto 0).comp h1
+      rwa [Real.sqrt_zero] at h2
+    exact squeeze_zero (fun _ ↦ Real.sqrt_nonneg _)
+      (fun N ↦ hellingerDist_le_sqrt_half_tvDist _ _) h_upper
+  exact ⟨htv, hhell⟩
+
 private lemma gaussian_inference_affine_posterior
     {r q : ℕ}
     {D : Set (EuclideanSpace ℝ (Fin r))}
@@ -986,7 +1146,25 @@ private lemma gaussian_inference_affine_posterior
       atTop (𝓝 (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))) ∧
     Tendsto (fun N ↦
       affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar))
-      atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))) := by
+      atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))) ∧
+    Tendsto (fun N ↦
+      tvDist
+        (multivariateGaussian
+          (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+          (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+        (multivariateGaussian
+          (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
+          (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
+      atTop (𝓝 0) ∧
+    Tendsto (fun N ↦
+      hellingerDist
+        (multivariateGaussian
+          (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+          (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+        (multivariateGaussian
+          (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
+          (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
+      atTop (𝓝 0) := by
   obtain ⟨hconvS, hconvDS⟩ := hconv {θbar} isCompact_singleton (Set.singleton_subset_iff.mpr hθbar)
   have hS_pt : Tendsto (fun N ↦ S_N N θbar) atTop (𝓝 (S θbar)) :=
     hconvS.tendsto_at (Set.mem_singleton θbar)
@@ -1035,19 +1213,25 @@ private lemma gaussian_inference_affine_posterior
         continuous_const.add (h1.matrix_mulVec h2)
       exact (PiLp.continuous_toLp 2 _).comp (continuous_fst.matrix_mulVec h3)
     exact (hvec_cont.tendsto _).comp (hC_pt.prodMk_nhds (hS_pt.prodMk_nhds hJ_pt))
-  exact ⟨affine_gaussian_posterior_eq hC₀ hΓ θ₀ θbar y S, hmean_pt, hC_pt⟩
+  have hC_pos : (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)).PosDef := hP_pos.inv
+  have hCN_pos : ∀ N, (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)).PosDef := fun N ↦
+    (posDef_posteriorPrecision hC₀ hΓ (jacobianMatrix (S_N N) θbar)).inv
+  obtain ⟨htv, hhell⟩ :=
+    tendsto_tvDist_hellingerDist_multivariateGaussian hC_pos hCN_pos hmean_pt hC_pt
+  exact ⟨affine_gaussian_posterior_eq hC₀ hΓ θ₀ θbar y S, hmean_pt, hC_pt, htv, hhell⟩
 
 /-- **Corollary (`cor:gaussian-inference`)**: Gaussian inference from averaged observations.
 
 Parameterized by the output of `thm:derivatives` (`S, S_N ∈ C¹(D)` with `S_N → S` and
 `DS_N → DS` uniformly on every compact `K ⊆ D`):
-- `Φ_N`, `∇Φ_N`, and `F_N` converge uniformly to `Φ`, `∇Φ`, and `F` on every compact `K ⊆ D`.
-- (i) For any prior probability measure `π₀` supported on a compact `K ⊆ D`, the tilted nonlinear
+- (i) `Φ_N`, `∇Φ_N`, and `F_N` converge uniformly to `Φ`, `∇Φ`, and `F` on every compact `K ⊆ D`.
+- (ii) For any prior probability measure `π₀` supported on a compact `K ⊆ D`, the tilted nonlinear
   posteriors `dπ_N ∝ e^{-Φ_N} dπ₀` converge to `dπ ∝ e^{-Φ} dπ₀` in total variation and
   Hellinger distance.
-- (ii) At any `θbar ∈ D`, in the affine observation model with Gaussian prior `N(θ₀, C₀)` (`C₀ > 0`)
-  and noise covariance `Γ > 0`, the posterior is `N(θ̂, C)` and the discrete posterior means
-  `θ̂_N` and covariances `C_N` converge to `θ̂` and `C`. -/
+- (iii) At any `θbar ∈ D`, in the affine observation model with Gaussian prior `N(θ₀, C₀)`
+  (`C₀ > 0`) and noise covariance `Γ > 0`, the posterior is `N(θ̂, C)`, the discrete posterior
+  means `θ̂_N` and covariances `C_N` converge to `θ̂` and `C`, and the discrete affine posteriors
+  `N(θ̂_N, C_N)` converge to `N(θ̂, C)` in total variation and Hellinger distance. -/
 theorem gaussian_inference
     {r q : ℕ}
     {D : Set (EuclideanSpace ℝ (Fin r))} (hD : IsOpen D)
@@ -1088,7 +1272,25 @@ theorem gaussian_inference
         atTop (𝓝 (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))) ∧
       Tendsto (fun N ↦
         affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar))
-        atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar)))) := by
+        atTop (𝓝 (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))) ∧
+      Tendsto (fun N ↦
+        tvDist
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
+        atTop (𝓝 0) ∧
+      Tendsto (fun N ↦
+        hellingerDist
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S_N N θbar) (jacobianMatrix (S_N N) θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix (S_N N) θbar)))
+          (multivariateGaussian
+            (affinePosteriorMean C₀ Γ θ₀ θbar y (S θbar) (jacobianMatrix S θbar))
+            (affinePosteriorCov C₀ Γ (jacobianMatrix S θbar))))
+        atTop (𝓝 0)) := by
   refine ⟨fun K hK hKD ↦ gaussian_inference_uniform hD hS hSN hconv y hΓ hK hKD,
     fun K hK hKD π₀ _ hπ₀ ↦ ?_,
     fun θbar hθbar θ₀ C₀ hC₀ ↦ gaussian_inference_affine_posterior hconv y hΓ hθbar θ₀ hC₀⟩
